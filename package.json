@@ -1,0 +1,48 @@
+{
+  "name": "gpscopy",
+  "version": "0.1.0",
+  "description": "跨平台照片 GPS 复制工具：从带 GPS 的照片读取坐标，批量写入其他照片",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Chenghao999/gpscopy.git"
+  },
+  "homepage": "https://github.com/Chenghao999/gpscopy#readme",
+  "keywords": [
+    "photo",
+    "gps",
+    "exif",
+    "exiftool",
+    "raw",
+    "arw",
+    "cli"
+  ],
+  "type": "module",
+  "bin": {
+    "gpscopy": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@11.18.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "commander": "^14.0.0",
+    "exiftool-vendored": "^37.1.0",
+    "tinyglobby": "^0.2.15"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.11"
+  }
+}

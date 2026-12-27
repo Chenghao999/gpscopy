@@ -1,0 +1,128 @@
+# gpscopy
+
+> English · [简体中文](README.zh-CN.md)
+
+A cross-platform photo GPS copy tool (Node.js CLI): read the GPS coordinates from a photo that has them, and batch-write them into other photos that are missing GPS.
+
+The real-world problem it solves: you forgot to turn on phone location while shooting, so some photos have no GPS. Later, with one (or several) photos that do have GPS, you copy the coordinates in bulk into the EXIF of the rest. Writing is done by [ExifTool](https://exiftool.org/) (bundled by `exiftool-vendored`, so there is nothing extra to install on Windows / macOS / Linux).
+
+## Install
+
+Requires Node.js >= 20.
+
+```bash
+pnpm install
+pnpm build          # compile to dist/
+pnpm link --global  # then use the gpscopy command directly (or run: node dist/cli.js ...)
+```
+
+Tip: use pnpm 11 (`npm install -g pnpm@11`). During development you can also run `pnpm dev -- <args>` (via tsx).
+
+## Usage
+
+### 1. Show a photo's GPS / capture time
+
+```bash
+gpscopy show ./raw/A7V08402.ARW
+gpscopy show ./20261220_trip
+```
+
+### 2. Scan a folder: which photos have GPS, which don't
+
+```bash
+gpscopy scan ./20261220_trip
+gpscopy scan ./20261220_trip --json   # for scripts
+gpscopy scan ./20261220_trip --all    # also list photos that have GPS
+```
+
+Directories are scanned recursively (`raw/`, `jpeg/` subfolders are included).
+
+### 3. Copy GPS in bulk
+
+**Single donor**: one photo with GPS → all targets. Preview with `--dry-run` first:
+
+```bash
+gpscopy apply ./20261220_trip --from ./20261220_trip/raw/A7V08402.ARW --dry-run
+gpscopy apply ./20261220_trip --from ./20261220_trip/raw/A7V08402.ARW
+```
+
+**Nearest match**: when the folder has multiple locations / several photos with GPS, each photo missing GPS takes the coordinates from the closest donor by capture time (default max time difference: 30 minutes):
+
+```bash
+# Use every photo in the targets that already has GPS as a donor
+gpscopy apply ./20261220_trip --nearest --dry-run
+gpscopy apply ./20261220_trip --nearest
+
+# Or give the donor source explicitly (multiple files / folder / glob)
+gpscopy apply ./trip --from ./donors --nearest --max-diff 2h
+```
+
+**In-place vs. copy to a new folder**:
+
+```bash
+# In-place (default). --backup saves the original as <filename>.orig first
+gpscopy apply ./20261220_trip --nearest --backup
+
+# Copy mode: originals are untouched, output keeps the original folder layout
+gpscopy apply ./20261220_trip --nearest --output ./fixed
+# → ./fixed/raw/A7V08371.ARW, ./fixed/jpeg/A7V08371.JPG ...
+```
+
+### Options
+
+| Option | Description |
+|---|---|
+| `--from <path>` | Donor: a photo, folder or glob (e.g. `"donors/*.ARW"`) |
+| `--nearest` | Nearest-time matching; without `--from`, photos in the targets that have GPS are used as donors |
+| `--max-diff <duration>` | Max time difference for nearest mode: `30m`, `2h`, `1d`; `0` = no limit (default `30m`) |
+| `--output <dir>` | Copy mode: keep relative folder layout, never modify originals; fails instead of overwriting existing output files |
+| `--backup` | In-place mode: back up the original as `<filename>.orig` before writing |
+| `--overwrite` | Also overwrite photos that already have GPS (skipped by default) |
+| `--dry-run` | Only print the plan, touch nothing |
+| `--no-recursive` | Do not descend into subdirectories |
+
+## Supported formats
+
+- **RAW**: Sony `.ARW` (tested on Alpha 7 V / ILCE-7M5), `.SR2/.SRF`; Canon `.CR2/.CR3`; Nikon `.NEF/.NRW`; Fujifilm `.RAF`; Panasonic `.RW2`; Leica `.RWL`; Olympus/OM `.ORF`; Pentax `.PEF`; `.DNG`, etc.
+- **JPEG**: `.jpg` / `.jpeg`
+- **HEIF**: iPhone `.HEIC/.HEIF/.HIF`, `.AVIF`, and in-camera Sony `.HIF`
+- **Other**: `.tif/.tiff/.png/.webp`
+
+After writing, the coordinates are read back and verified. Southern/western hemispheres (negative coordinates) are written as signed decimal degrees, with the correct N/S/E/W refs.
+
+## Safety
+
+- Photos that already have GPS are skipped by default; `--dry-run` shows the whole plan (target, donor, time difference)
+- Use `--backup` with in-place mode; copy mode never modifies originals
+- Copy mode keeps the folder structure (no more flattening/overwriting same-named files like the old PhotoMate)
+- Existing output / backup files cause an error rather than being overwritten
+- Only latitude and longitude are copied (plus `GPSVersionID 2.3.0.0` and `GPSMapDatum WGS-84`); altitude is not copied
+
+## Development & tests
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+
+# Optional: run a write check against a real RAW sample (copied to a temp dir first)
+GPSCOPY_TEST_ARW=/path/to/A7M5.ARW pnpm test
+```
+
+## Structure
+
+```
+src/
+  cli.ts         commands: show / scan / apply
+  exif.ts        EXIF read/write (exiftool-vendored) with read-back verification
+  match.ts       write plan for single-donor / nearest-time matching
+  apply.ts       in-place write (with backup) and copy mode
+  resolve.ts     expand files/folders/globs and compute relative paths
+  format.ts      coordinate, time and duration formatting
+  extensions.ts  supported formats
+tests/           vitest unit tests + end-to-end tests on a minimal JPEG fixture
+```
+
+## License
+
+[MIT](LICENSE)
