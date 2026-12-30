@@ -39,6 +39,30 @@ pnpm link --global  # then use the gpscopy command directly (or run: node dist/c
 
 Tip: use pnpm 11 (`npm install -g pnpm@11`). During development you can also run `pnpm dev -- <args>` (via tsx).
 
+### Windows
+
+Requires Node.js 20+ and PowerShell (or Windows Terminal / cmd). Install pnpm 11 first if you do not have it: `npm install -g pnpm@11`.
+
+```powershell
+pnpm install
+pnpm build
+
+# Run directly without linking (works in PowerShell and cmd)
+node .\dist\cli.js scan "D:\Photos\20261220_trip"
+node .\dist\cli.js apply "D:\Photos\20261220_trip" --nearest --dry-run
+
+# Or link globally and use the gpscopy command directly
+pnpm link --global
+gpscopy apply "D:\Photos\20261220_trip" --nearest --backup
+```
+
+Notes:
+
+- Wrap paths containing spaces or CJK characters in double quotes.
+- Pass globs in double quotes, e.g. `--from "donors/*.ARW"`; gpscopy expands globs itself, so PowerShell / cmd do not need to.
+- ExifTool is bundled by `exiftool-vendored`, so nothing else needs to be installed. If SmartScreen / antivirus prompts on first run, allow the bundled `exiftool.exe`.
+- If PowerShell cannot find `gpscopy` after `pnpm link --global`, run `pnpm setup` once and reopen the terminal.
+
 ## Usage
 
 ### 1. Show a photo's GPS / capture time
@@ -140,6 +164,12 @@ GPS coordinates are copied from the donor; the GPS time and status fields are de
 - Altitude is not copied.
 - If the target file carries no timezone offset of its own (`OffsetTime*`), no GPS time is written (inferred zones are never used); coordinates and status fields are still written.
 - Other metadata (`DateTimeOriginal`, `OffsetTime*`, `SubSecTime*`, `XMP`, MakerNotes, embedded previews) is preserved by ExifTool.
+
+### Reading GPS and metadata
+
+- GPS coordinates are read from the EXIF GPS IFD first. If a photo has no EXIF GPS, gpscopy falls back to XMP (`XMP-exif:GPSLatitude` / `GPSLongitude`, e.g. written by Lightroom or similar tools, with negative values for S/W). Such photos are treated as already having GPS and skipped by default.
+- Shooting time comes from EXIF `DateTimeOriginal` / `CreateDate` (never from GPS time); the timezone offset comes from `OffsetTimeOriginal` / `OffsetTime` / `OffsetTimeDigitized`.
+- Writing only updates the EXIF GPS block. XMP GPS is intentionally not written — it would duplicate the same coordinates in a second place and common viewers read EXIF GPS; it can be added behind an optional flag later if needed.
 
 ## Safety
 

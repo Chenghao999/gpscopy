@@ -12,14 +12,15 @@
 - [x] Fix: south/west sign handling; inconsistent timezone parsing across photos causing wrong time differences
 - [x] GPS time and status fields written like camera-native files: `GPSTimeStamp` / `GPSDateStamp` (from the target's own shooting time converted to UTC with `OffsetTime*`) plus `GPSStatus` / `GPSMeasureMode` / `GPSDifferential`
 - [x] i18n: modular message catalogs (`src/i18n/`), English default with a Simplified Chinese (`zh-CN`) translation; `--lang` / `GPSCOPY_LANG`
+- [x] Metadata: when EXIF GPS is missing, fall back to `XMP:GPSLatitude/GPSLongitude` on read (exiftool-vendored merges XMP-exif GPS under the same names; EXIF wins, negative S/W values handled; covered by tests). Writing XMP GPS was evaluated and intentionally left out: EXIF GPS is what viewers read, and mirroring coordinates into XMP would duplicate data (can become an optional flag later)
+- [x] Windows install and usage notes in README (EN + zh-CN)
+- [x] License: GPL-3.0 (GPLv3 text in `LICENSE`, `package.json` -> `GPL-3.0-only`)
 - [x] vitest tests (including a real A7M5 ARW write check)
 
 ## Backlog
 
 - [ ] Real-machine test on Windows (`npx -y pnpm@11.18.0 install`, then run); add test samples
 - [ ] Validate writes with samples from other camera RAW formats (CR3 / NEF / RAF, etc.)
-- [ ] Windows install and usage notes
-- [ ] Metadata: when EXIF GPS is missing, fall back to `XMP:GPSLatitude/GPSLongitude` on read; evaluate also writing XMP GPS
 - [ ] Metadata notes in docs (see below)
 - [ ] (Optional) single-file executable packaging (Node SEA / pkg) so Node is not required
 - [ ] (Optional) wrap the CLI core in Tauri if a GUI is wanted later

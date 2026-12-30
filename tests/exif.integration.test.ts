@@ -104,6 +104,50 @@ describe('reading EXIF', () => {
     expect(p.takenAt).not.toBeNull()
     expect(p.takenAtUtc).toBeNull()
   })
+
+  it('falls back to XMP GPS when EXIF GPS is missing (positive coordinates)', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'xmp-only.jpg')
+    await makeJpeg(file, { date: '2026:12:20 16:05:07' })
+    await exiftool.write(
+      file,
+      { 'XMP-exif:GPSLatitude': 34.744763, 'XMP-exif:GPSLongitude': 112.396166 },
+      ['-overwrite_original']
+    )
+    const p = await readPhoto(file, dir)
+    expect(p.error).toBeUndefined()
+    expect(p.lat).toBeCloseTo(34.744763, 4)
+    expect(p.lon).toBeCloseTo(112.396166, 4)
+    expect(hasGps(p)).toBe(true)
+  })
+
+  it('reads negative XMP GPS (southern/western hemispheres) with the right sign', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'xmp-sw.jpg')
+    await makeJpeg(file, { date: '2026:12:20 16:05:07' })
+    await exiftool.write(
+      file,
+      { 'XMP-exif:GPSLatitude': -33.8688, 'XMP-exif:GPSLongitude': -70.6693 },
+      ['-overwrite_original']
+    )
+    const p = await readPhoto(file, dir)
+    expect(p.lat).toBeCloseTo(-33.8688, 4)
+    expect(p.lon).toBeCloseTo(-70.6693, 4)
+  })
+
+  it('prefers EXIF GPS over XMP GPS when both are present', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'both-gps.jpg')
+    await makeJpeg(file, { date: '2026:12:20 16:05:07', lat: 1, lon: 2 })
+    await exiftool.write(
+      file,
+      { 'XMP-exif:GPSLatitude': 30, 'XMP-exif:GPSLongitude': 110 },
+      ['-overwrite_original']
+    )
+    const p = await readPhoto(file, dir)
+    expect(p.lat).toBeCloseTo(1, 4)
+    expect(p.lon).toBeCloseTo(2, 4)
+  })
 })
 
 describe('writing GPS', () => {

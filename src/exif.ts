@@ -122,6 +122,10 @@ export async function readPhoto(filePath: string, baseDir: string): Promise<Phot
   const filename = filePath.split(/[\\/]/).pop() ?? filePath
   try {
     const tags = await exiftool.read(filePath, ['-api', 'LargeFileSupport=1'])
+    // GPS coordinates: EXIF GPS IFD takes precedence; when EXIF GPS is missing,
+    // exiftool-vendored surfaces XMP GPS tags (XMP-exif:GPSLatitude/GPSLongitude)
+    // under the same names, with S/W negative values and refs, so this also covers
+    // tools that only write GPS into XMP.
     const lat = signedCoord(tags.GPSLatitude, tags.GPSLatitudeRef, 'S')
     const lon = signedCoord(tags.GPSLongitude, tags.GPSLongitudeRef, 'W')
 

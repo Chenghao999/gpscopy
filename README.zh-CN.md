@@ -39,6 +39,30 @@ pnpm link --global  # 之后可直接用 gpscopy 命令（或 node dist/cli.js .
 
 建议使用 pnpm 11（`npm install -g pnpm@11`）。开发时也可以直接 `pnpm dev -- <参数>`（tsx 运行）。
 
+### Windows 使用说明
+
+需要 Node.js 20+ 和 PowerShell（或 Windows Terminal / cmd）。如果没有 pnpm 11，先运行 `npm install -g pnpm@11`。
+
+```powershell
+pnpm install
+pnpm build
+
+# 不 link，直接用 node 运行（PowerShell 和 cmd 都可用）
+node .\dist\cli.js scan "D:\Photos\20261220_北郊机场"
+node .\dist\cli.js apply "D:\Photos\20261220_北郊机场" --nearest --dry-run
+
+# 或者全局 link 后直接使用 gpscopy 命令
+pnpm link --global
+gpscopy apply "D:\Photos\20261220_北郊机场" --nearest --backup
+```
+
+注意：
+
+- 路径包含空格或中文字符时用双引号括起来。
+- 通配符也用双引号，例如 `--from "donors/*.ARW"`；glob 由 gpscopy 自己展开，PowerShell / cmd 不需要展开。
+- ExifTool 由 `exiftool-vendored` 自带，无需另外安装。首次运行时若 SmartScreen / 杀毒软件弹窗，请允许自带的 `exiftool.exe`。
+- 如果 `pnpm link --global` 后 PowerShell 找不到 `gpscopy`，执行一次 `pnpm setup` 并重新打开终端。
+
 ## 用法
 
 ### 1. 查看照片的 GPS / 拍摄时间
@@ -140,6 +164,12 @@ GPSCOPY_LANG=zh-CN gpscopy scan ./20261220_牡丹阁
 - 不复制海拔。
 - 目标文件本身没有时区偏移（`OffsetTime*`）时不写 GPS 时间（不使用推断时区），坐标和状态字段照常写入。
 - 其他元数据（`DateTimeOriginal`、`OffsetTime*`、`SubSecTime*`、`XMP`、MakerNotes、内嵌预览图）由 ExifTool 保留。
+
+### 读取 GPS 与元数据
+
+- 优先读取 EXIF GPS IFD；照片没有 EXIF GPS 时回退读取 XMP（`XMP-exif:GPSLatitude` / `GPSLongitude`，例如 Lightroom 等工具只写 XMP；南纬/西经为负值）。这类照片会被视为已有 GPS，默认跳过。
+- 拍摄时间取自 EXIF `DateTimeOriginal` / `CreateDate`（不取 GPS 时间）；时区偏移取自 `OffsetTimeOriginal` / `OffsetTime` / `OffsetTimeDigitized`。
+- 写入只更新 EXIF GPS 块，故意不写 XMP GPS——避免把同一坐标重复写到第二个位置，常见看图软件读取的都是 EXIF GPS；以后需要可以再加可选开关。
 
 ## 安全说明
 
