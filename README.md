@@ -1,6 +1,6 @@
 # gpscopy
 
-> English · [简体中文](README.zh-CN.md)
+> English · [Chinese](README.zh-CN.md)
 
 A cross-platform photo GPS copy tool (Node.js CLI): read the GPS coordinates from a photo that has them, and batch-write them into other photos that are missing GPS.
 
