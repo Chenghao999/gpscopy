@@ -1,3 +1,5 @@
+import { t } from './i18n/index.js'
+
 export function formatCoords(lat: number, lon: number): string {
   return `${lat.toFixed(6)}, ${lon.toFixed(6)}`
 }
@@ -11,24 +13,29 @@ export function formatTime(d: Date | null): string {
 export function formatDiff(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms)) return '—'
   const s = Math.round(ms / 1000)
-  if (s < 60) return `${s}秒`
+  if (s < 60) return t('format.seconds', { seconds: s })
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m}分${String(s % 60).padStart(2, '0')}秒`
+  if (m < 60) {
+    return t('format.minutes', { minutes: m, seconds: String(s % 60).padStart(2, '0') })
+  }
   const h = Math.floor(m / 60)
-  if (h < 24) return `${h}小时${String(m % 60).padStart(2, '0')}分`
+  if (h < 24) {
+    return t('format.hours', { hours: h, minutes: String(m % 60).padStart(2, '0') })
+  }
   const d = Math.floor(h / 24)
-  return `${d}天${h % 24}小时`
+  return t('format.days', { days: d, hours: h % 24 })
 }
 
 /**
- * 解析时长：支持 "30m"、"2h"、"1h30m"、"1d"、"90s"，纯数字按分钟。
- * 返回 null 表示非法；0 表示不限制。
+ * Parse a duration string: supports "30m", "2h", "1h30m", "1d", "90s";
+ * a bare number is treated as minutes.
+ * Returns null if invalid; 0 means no limit.
  */
 export function parseDurationMs(text: string): number | null {
-  const t = text.trim().toLowerCase()
-  if (t === '' || t === '0' || t === 'off' || t === 'none') return 0
-  if (/^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t) * 60_000)
-  const compact = t.replace(/\s+/g, '')
+  const tRaw = text.trim().toLowerCase()
+  if (tRaw === '' || tRaw === '0' || tRaw === 'off' || tRaw === 'none') return 0
+  if (/^\d+(\.\d+)?$/.test(tRaw)) return Math.round(Number(tRaw) * 60_000)
+  const compact = tRaw.replace(/\s+/g, '')
   const re = /(\d+(?:\.\d+)?)([smhd])/g
   let total = 0
   let consumed = 0

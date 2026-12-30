@@ -1,6 +1,6 @@
 import * as path from 'node:path'
 
-/** 相机 RAW 格式 */
+/** Camera RAW formats */
 export const RAW_EXTS: ReadonlySet<string> = new Set([
   '.arw', '.sr2', '.srf', // Sony
   '.cr2', '.cr3', '.crw', // Canon
@@ -9,16 +9,16 @@ export const RAW_EXTS: ReadonlySet<string> = new Set([
   '.rw2', '.raw', // Panasonic / Leica
   '.rwl', // Leica
   '.orf', // Olympus / OM System
-  '.pef', '.dng', // Pentax / 通用
+  '.pef', '.dng', // Pentax / generic
   '.srw', // Samsung
   '.3fr', '.fff', // Hasselblad
   '.iiq', // Phase One
-  '.mos', '.mef', '.erf', '.mrw', '.dcr', '.kdc' // 其他
+  '.mos', '.mef', '.erf', '.mrw', '.dcr', '.kdc' // others
 ])
 
 export const JPEG_EXTS: ReadonlySet<string> = new Set(['.jpg', '.jpeg'])
 
-/** HEIF/HEIC/AVIF（iPhone 的 .heic / .hif 等） */
+/** HEIF/HEIC/AVIF (e.g. iPhone .heic / Sony .hif) */
 export const HEIF_EXTS: ReadonlySet<string> = new Set(['.heic', '.heif', '.hif', '.avif'])
 
 export const OTHER_EXTS: ReadonlySet<string> = new Set(['.tif', '.tiff', '.png', '.webp'])

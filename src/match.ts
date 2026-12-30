@@ -1,3 +1,4 @@
+import { t } from './i18n/index.js'
 import { PhotoInfo, hasGps } from './types.js'
 
 export type PlanAction = 'write' | 'skip-has-gps' | 'skip-too-far' | 'skip-no-time'
@@ -7,18 +8,18 @@ export interface PlannedFix {
   donor: PhotoInfo | null
   timeDiffMs: number | null
   action: PlanAction
-  /** 跳过原因或补充说明 */
+  /** Reason for skipping or an extra note */
   note?: string
 }
 
 export interface PlanOptions {
-  /** 单供体模式：所有目标都用这张有 GPS 的照片 */
+  /** Single-donor mode: every target uses this photo's GPS */
   singleDonor?: PhotoInfo
-  /** 就近模式：从这些供体中按拍摄时间选最近的一张 */
+  /** Nearest mode: pick the closest donor by shooting time from these photos */
   nearestDonors?: PhotoInfo[]
-  /** 就近模式的最大时间差（毫秒），null 表示不限制 */
+  /** Nearest mode: maximum time difference (ms); null means no limit */
   maxDiffMs?: number | null
-  /** 已有 GPS 的目标也覆盖写入 */
+  /** Also overwrite photos that already have GPS */
   overwrite?: boolean
 }
 
@@ -34,12 +35,12 @@ export function planFixes(targets: PhotoInfo[], opts: PlanOptions): PlannedFix[]
   if (!opts.nearestDonors) {
     const donor = opts.singleDonor
     if (!donor || !hasGps(donor)) {
-      throw new Error('缺少有效的供体照片（供体必须带 GPS 坐标）')
+      throw new Error(t('match.errNoValidDonor'))
     }
     return targets.map((target) => {
       const diff = timeDiff(target.takenAt, donor.takenAt)
       if (hasGps(target) && !overwrite) {
-        return { target, donor, timeDiffMs: diff, action: 'skip-has-gps', note: '已有 GPS' }
+        return { target, donor, timeDiffMs: diff, action: 'skip-has-gps', note: t('match.noteHasGps') }
       }
       return { target, donor, timeDiffMs: diff, action: 'write' }
     })
@@ -47,7 +48,7 @@ export function planFixes(targets: PhotoInfo[], opts: PlanOptions): PlannedFix[]
 
   const donors = opts.nearestDonors.filter((d) => hasGps(d))
   if (donors.length === 0) {
-    throw new Error('就近模式需要至少一张带 GPS 的供体照片')
+    throw new Error(t('match.errNearestNeedsDonor'))
   }
   const usableDonors = donors.filter((d) => d.takenAt !== null)
   const maxDiff = opts.maxDiffMs ?? null
@@ -59,14 +60,26 @@ export function planFixes(targets: PhotoInfo[], opts: PlanOptions): PlannedFix[]
         donor: null,
         timeDiffMs: null,
         action: 'skip-has-gps',
-        note: '已有 GPS'
+        note: t('match.noteHasGps')
       }
     }
     if (usableDonors.length === 0) {
-      return { target, donor: null, timeDiffMs: null, action: 'skip-no-time', note: '供体没有拍摄时间' }
+      return {
+        target,
+        donor: null,
+        timeDiffMs: null,
+        action: 'skip-no-time',
+        note: t('match.noteDonorNoTime')
+      }
     }
     if (target.takenAt === null) {
-      return { target, donor: null, timeDiffMs: null, action: 'skip-no-time', note: '目标没有拍摄时间，无法按时间匹配' }
+      return {
+        target,
+        donor: null,
+        timeDiffMs: null,
+        action: 'skip-no-time',
+        note: t('match.noteTargetNoTime')
+      }
     }
 
     let best: PhotoInfo | null = null
@@ -80,7 +93,13 @@ export function planFixes(targets: PhotoInfo[], opts: PlanOptions): PlannedFix[]
       }
     }
     if (!best || bestDiff === null) {
-      return { target, donor: null, timeDiffMs: null, action: 'skip-no-time', note: '无法计算时间差' }
+      return {
+        target,
+        donor: null,
+        timeDiffMs: null,
+        action: 'skip-no-time',
+        note: t('match.noteCannotComputeDiff')
+      }
     }
     if (maxDiff !== null && maxDiff > 0 && bestDiff > maxDiff) {
       return {
@@ -88,7 +107,7 @@ export function planFixes(targets: PhotoInfo[], opts: PlanOptions): PlannedFix[]
         donor: best,
         timeDiffMs: bestDiff,
         action: 'skip-too-far',
-        note: `最近供体相差超过上限`
+        note: t('match.noteTooFar')
       }
     }
     return { target, donor: best, timeDiffMs: bestDiff, action: 'write' }

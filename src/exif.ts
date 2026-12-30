@@ -1,4 +1,5 @@
 import { exiftool } from 'exiftool-vendored'
+import { t } from './i18n/index.js'
 import { PhotoInfo } from './types.js'
 
 const READ_CONCURRENCY = 8
@@ -11,47 +12,92 @@ interface RawDate {
   minute?: number
   second?: number
   millisecond?: number
+  /** Timezone offset parsed by exiftool-vendored (minutes, east positive) */
+  tzoffsetMinutes?: number
+  /** Whether the zone was merely inferred by exiftool (machine timezone / reverse GPS lookup), not stored in the file */
+  inferredZone?: boolean
   rawValue?: string
   toDate?: () => Date
   toString: () => string
 }
 
-function parseDate(value: unknown): { date: Date; raw: string } | null {
+interface ParsedDate {
+  /** Local Date built from the EXIF wall time (used for comparing clock-face times) */
+  date: Date
+  raw: string
+  /** UTC instant computed from wall time + the timezone offset stored in the file; null when the zone is unknown */
+  utc: Date | null
+}
+
+/** Parse an EXIF OffsetTime string ("+08:00", "-05:30", "Z") into minutes */
+export function parseOffsetMinutes(value: unknown): number | null {
+  if (typeof value !== 'string') return null
+  const tz = value.trim()
+  if (tz === 'Z' || tz === 'z') return 0
+  const m = tz.match(/^([+-])(\d{2}):?(\d{2})$/)
+  if (!m) return null
+  const n = Number(m[2]) * 60 + Number(m[3])
+  return m[1] === '-' ? -n : n
+}
+
+function parseDate(value: unknown, offsetHint: unknown = null): ParsedDate | null {
   if (value === null || value === undefined || value === '') return null
-  // exiftool-vendored 会把日期解析成 ExifDateTime。
-  // 注意：带 GPS 的照片它可能推断出拍摄地时区，没有 GPS 的则用本机时区，
-  // 直接比较 toDate() 会把不同时区的"墙上时间"算错。这里统一按 EXIF 里
-  // 记录的墙上时间构造本地 Date，只比较钟面时间。
+  const hintMinutes = parseOffsetMinutes(offsetHint)
+
+  const buildUtc = (
+    y: number, mo: number, d: number, h: number, mi: number, s: number, ms: number,
+    offsetMinutes: number | null
+  ): Date | null => {
+    if (offsetMinutes === null) return null
+    return new Date(Date.UTC(y, mo - 1, d, h, mi, s, ms) - offsetMinutes * 60_000)
+  }
+
+  // exiftool-vendored parses dates into ExifDateTime.
+  // Note: for photos with GPS it may infer the shooting-location timezone, and for photos
+  // without GPS it uses the machine timezone; comparing toDate() directly would therefore
+  // compare wall times across different timezones. We build a local Date from the EXIF wall
+  // time so only the clock-face time is compared.
   if (typeof value === 'object') {
     const v = value as RawDate
     if (typeof v.year === 'number' && typeof v.month === 'number' && typeof v.day === 'number') {
-      const d = new Date(
-        v.year,
-        v.month - 1,
-        v.day,
-        v.hour ?? 0,
-        v.minute ?? 0,
-        v.second ?? 0,
-        v.millisecond ?? 0
-      )
-      if (!isNaN(d.getTime())) return { date: d, raw: v.rawValue ?? String(value) }
-      return null
+      const h = v.hour ?? 0
+      const mi = v.minute ?? 0
+      const s = v.second ?? 0
+      const ms = v.millisecond ?? 0
+      const d = new Date(v.year, v.month - 1, v.day, h, mi, s, ms)
+      if (isNaN(d.getTime())) return null
+      // Timezone stored in the file: prefer a non-inferred offset on ExifDateTime, else the OffsetTime tags
+      const explicitOffset =
+        typeof v.tzoffsetMinutes === 'number' &&
+        Number.isFinite(v.tzoffsetMinutes) &&
+        v.inferredZone !== true
+          ? v.tzoffsetMinutes
+          : null
+      const utc = buildUtc(v.year, v.month, v.day, h, mi, s, ms, explicitOffset ?? hintMinutes)
+      return { date: d, raw: v.rawValue ?? String(value), utc }
     }
     if (typeof v.toDate === 'function') {
       const d = v.toDate()
-      if (!isNaN(d.getTime())) return { date: d, raw: v.rawValue ?? String(value) }
+      if (!isNaN(d.getTime())) return { date: d, raw: v.rawValue ?? String(value), utc: null }
       return null
     }
   }
   if (typeof value === 'string') {
-    // "2026:12:20 16:44:49" → 本地时间
-    const m = value.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/)
+    // "2026:12:20 16:44:49.123+08:00" or "2026:12:20 16:44:49"
+    const m = value.match(
+      /^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?/
+    )
     if (m) {
-      const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])
-      if (!isNaN(d.getTime())) return { date: d, raw: value }
+      const ms = m[7] ? Number(m[7].slice(0, 3).padEnd(3, '0')) : 0
+      const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], ms)
+      if (!isNaN(d.getTime())) {
+        const offset = m[8] ? parseOffsetMinutes(m[8]) : hintMinutes
+        const utc = buildUtc(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6], ms, offset)
+        return { date: d, raw: value, utc }
+      }
     }
     const d = new Date(value)
-    if (!isNaN(d.getTime())) return { date: d, raw: value }
+    if (!isNaN(d.getTime())) return { date: d, raw: value, utc: null }
   }
   return null
 }
@@ -68,7 +114,7 @@ function signedCoord(
   if (typeof ref === 'string' && ref.trim() !== '') {
     return Math.abs(value)
   }
-  // 没有 Ref 时按 exiftool 的带符号十进制度处理
+  // Without a Ref, treat the value as exiftool's signed decimal degrees
   return value
 }
 
@@ -81,7 +127,9 @@ export async function readPhoto(filePath: string, baseDir: string): Promise<Phot
 
     const dateValue =
       tags.DateTimeOriginal ?? tags.CreateDate ?? tags.SubSecDateTimeOriginal
-    const parsed = parseDate(dateValue)
+    const offsetHint =
+      tags.OffsetTimeOriginal ?? tags.OffsetTime ?? tags.OffsetTimeDigitized
+    const parsed = parseDate(dateValue, offsetHint)
 
     return {
       path: filePath,
@@ -89,6 +137,7 @@ export async function readPhoto(filePath: string, baseDir: string): Promise<Phot
       filename,
       takenAt: parsed?.date ?? null,
       takenAtRaw: parsed?.raw ?? null,
+      takenAtUtc: parsed?.utc ?? null,
       lat,
       lon,
       model: typeof tags.Model === 'string' ? tags.Model.trim() : null
@@ -100,6 +149,7 @@ export async function readPhoto(filePath: string, baseDir: string): Promise<Phot
       filename,
       takenAt: null,
       takenAtRaw: null,
+      takenAtUtc: null,
       lat: null,
       lon: null,
       model: null,
@@ -129,24 +179,54 @@ export interface WriteResult {
   error?: string
 }
 
+export interface GpsWriteOptions {
+  /**
+   * UTC instant written to the GPS standard time tags (GPSDateStamp / GPSTimeStamp → GPSDateTime).
+   * When null/omitted, only coordinates and the GPS status tags are written.
+   */
+  utcTime?: Date | null
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
 /**
- * 把 GPS 坐标写入照片文件（原地修改，不保留 _original 备份，备份由调用方处理）。
- * 返回后会重新读取校验。
+ * Write GPS coordinates into a photo file (in place, no _original backup; the caller handles backups).
+ * Also writes GPSStatus / GPSMeasureMode / GPSDifferential in the same format as camera-native files,
+ * and GPSTimeStamp / GPSDateStamp when utcTime is provided.
+ * The file is re-read afterwards to verify the write.
  */
-export async function writeGps(filePath: string, lat: number, lon: number): Promise<WriteResult> {
+export async function writeGps(
+  filePath: string,
+  lat: number,
+  lon: number,
+  opts: GpsWriteOptions = {}
+): Promise<WriteResult> {
+  const utc = opts.utcTime ?? null
+  const hasTime = utc !== null && Number.isFinite(utc.getTime())
+  // GPSTimeStamp only has whole seconds (same as camera-native files), so drop milliseconds
+  const gpsSecond = hasTime ? Math.floor(utc.getTime() / 1000) * 1000 : null
+
+  const tags: Record<string, string | number> = {
+    // Pass signed decimal degrees to exiftool (negative for S/W); exiftool writes the Ref
+    // automatically. Do not pass a positive value with Ref=S: exiftool would flip the Ref back to N.
+    GPSLatitude: lat,
+    GPSLongitude: lon,
+    GPSVersionID: '2.3.0.0',
+    GPSMapDatum: 'WGS-84',
+    GPSStatus: 'Measurement Active',
+    GPSMeasureMode: '2-Dimensional Measurement',
+    GPSDifferential: 'No Correction'
+  }
+  if (gpsSecond !== null) {
+    const time = new Date(gpsSecond)
+    tags.GPSTimeStamp = `${pad2(time.getUTCHours())}:${pad2(time.getUTCMinutes())}:${pad2(time.getUTCSeconds())}`
+    tags.GPSDateStamp = `${time.getUTCFullYear()}:${pad2(time.getUTCMonth() + 1)}:${pad2(time.getUTCDate())}`
+  }
+
   try {
-    await exiftool.write(
-      filePath,
-      {
-        // 传给 exiftool 的是带符号十进制度（南纬/西经为负），exiftool 会自动写 Ref；
-        // 不要自己传正数 + Ref=S，exiftool 会按正数把 Ref 改回 N。
-        GPSLatitude: lat,
-        GPSLongitude: lon,
-        GPSVersionID: '2.3.0.0',
-        GPSMapDatum: 'WGS-84'
-      },
-      ['-overwrite_original']
-    )
+    await exiftool.write(filePath, tags, ['-overwrite_original'])
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
@@ -160,7 +240,30 @@ export async function writeGps(filePath: string, lat: number, lon: number): Prom
   ) {
     return {
       ok: false,
-      error: `写入后校验失败：读到 ${check.lat}, ${check.lon}，期望 ${lat}, ${lon}`
+      error: t('exif.verifyCoordsFailed', {
+        lat: check.lat!,
+        lon: check.lon!,
+        wantLat: lat,
+        wantLon: lon
+      })
+    }
+  }
+
+  if (gpsSecond !== null) {
+    const tagsBack = await exiftool.read(filePath, ['-api', 'LargeFileSupport=1'])
+    const rawGpsTime = tagsBack.GPSDateTime
+    const gpsDate =
+      rawGpsTime && typeof rawGpsTime === 'object' && typeof (rawGpsTime as RawDate).toDate === 'function'
+        ? (rawGpsTime as RawDate).toDate!()
+        : null
+    if (gpsDate === null || Math.abs(gpsDate.getTime() - gpsSecond) > 1000) {
+      return {
+        ok: false,
+        error: t('exif.verifyTimeFailed', {
+          got: gpsDate ? gpsDate.toISOString() : t('exif.emptyValue'),
+          want: new Date(gpsSecond).toISOString()
+        })
+      }
     }
   }
   return { ok: true }

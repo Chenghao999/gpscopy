@@ -9,11 +9,15 @@ import { planFixes } from '../src/match.js'
 import { collectInputs } from '../src/resolve.js'
 import { hasGps, PhotoInfo } from '../src/types.js'
 
-// 4x4 像素的最小 JPEG，避免把二进制样片提交进仓库
+// Minimal 4x4 JPEG so binary sample files do not need to be committed to the repo
 const TINY_JPEG_B64 =
   '/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYzLjI0LjEwMAD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABKAAEAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAAAAAAAAAAAEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgABAAEAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AAA//2Q=='
 
 const temps: string[] = []
+
+function rawValueOf(value: unknown): string | undefined {
+  return (value as { rawValue?: string } | undefined)?.rawValue
+}
 
 function tempDir(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpscopy-exif-'))
@@ -21,11 +25,16 @@ function tempDir(): string {
   return dir
 }
 
-async function makeJpeg(filePath: string, meta: { date?: string; lat?: number; lon?: number }): Promise<void> {
+async function makeJpeg(filePath: string, meta: { date?: string; offset?: string; lat?: number; lon?: number }): Promise<void> {
   fs.mkdirSync(path.dirname(filePath), { recursive: true })
   fs.writeFileSync(filePath, Buffer.from(TINY_JPEG_B64, 'base64'))
   const tags: Record<string, string | number> = { Model: 'ILCE-7M5' }
   if (meta.date) tags.DateTimeOriginal = meta.date
+  if (meta.offset) {
+    tags.OffsetTimeOriginal = meta.offset
+    tags.OffsetTime = meta.offset
+    tags.OffsetTimeDigitized = meta.offset
+  }
   if (meta.lat !== undefined && meta.lon !== undefined) {
     tags.GPSLatitude = meta.lat
     tags.GPSLongitude = meta.lon
@@ -47,8 +56,8 @@ afterAll(async () => {
   await shutdownExifTool()
 })
 
-describe('读取 EXIF', () => {
-  it('读取拍摄时间、机型与经纬度（含南纬/西经的符号）', async () => {
+describe('reading EXIF', () => {
+  it('reads shooting time, camera model and coordinates (including S/W signs)', async () => {
     const dir = tempDir()
     const file = path.join(dir, 'donor.JPG')
     await makeJpeg(file, { date: '2026:12:20 16:44:49', lat: -33.8688, lon: -70.6693 })
@@ -61,7 +70,7 @@ describe('读取 EXIF', () => {
     expect(p.model).toBe('ILCE-7M5')
   })
 
-  it('没有 GPS 的照片 lat/lon 为 null', async () => {
+  it('returns null lat/lon for photos without GPS', async () => {
     const dir = tempDir()
     const file = path.join(dir, 'plain.jpg')
     await makeJpeg(file, { date: '2026:12:20 16:05:07' })
@@ -70,10 +79,35 @@ describe('读取 EXIF', () => {
     expect(p.lon).toBeNull()
     expect(p.takenAt).not.toBeNull()
   })
+
+  it('converts the shooting time to UTC using the file OffsetTimeOriginal', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'utc.jpg')
+    await makeJpeg(file, { date: '2026:12:20 16:44:49', offset: '+08:00' })
+    const p = await readPhoto(file, dir)
+    expect(p.takenAtUtc?.toISOString()).toBe('2026-12-20T08:44:49.000Z')
+  })
+
+  it('converts a western offset to UTC in the right direction', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'west.jpg')
+    await makeJpeg(file, { date: '2026:12:20 16:44:49', offset: '-05:00' })
+    const p = await readPhoto(file, dir)
+    expect(p.takenAtUtc?.toISOString()).toBe('2026-12-20T21:44:49.000Z')
+  })
+
+  it('leaves takenAtUtc null when the file has no timezone offset (ignores inferred zones)', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'nozone.jpg')
+    await makeJpeg(file, { date: '2026:12:20 16:05:07' })
+    const p = await readPhoto(file, dir)
+    expect(p.takenAt).not.toBeNull()
+    expect(p.takenAtUtc).toBeNull()
+  })
 })
 
-describe('写入 GPS', () => {
-  it('写入正坐标、负坐标都能读回并校验', async () => {
+describe('writing GPS', () => {
+  it('writes positive and negative coordinates and verifies by reading back', async () => {
     const dir = tempDir()
     const file = path.join(dir, 'target.jpg')
     await makeJpeg(file, { date: '2026:12:20 16:05:07' })
@@ -84,7 +118,37 @@ describe('写入 GPS', () => {
     expect(p.lon).toBeCloseTo(151.2093, 4)
   })
 
-  it('原地模式：默认跳过已有 GPS，--overwrite 覆盖；--backup 生成 .orig', async () => {
+  it('writes the GPS standard time and status tags (same block as camera-native files)', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'gps-time.jpg')
+    await makeJpeg(file, { date: '2026:12:26 13:40:13', offset: '+08:00' })
+    const res = await writeGps(file, 34.744763, 112.396166, {
+      utcTime: new Date('2026-12-26T05:40:13.793Z')
+    })
+    expect(res.ok, res.error).toBe(true)
+    const tags = await exiftool.read(file)
+    // exiftool-vendored parses GPSDateStamp / GPSTimeStamp into ExifDate / ExifTime objects;
+    // rawValue checks the actual EXIF format written to the file
+    expect(rawValueOf(tags.GPSDateStamp)).toBe('2026:12:26')
+    expect(rawValueOf(tags.GPSTimeStamp)).toBe('05:40:13')
+    expect(tags.GPSStatus).toBe('Measurement Active')
+    expect(tags.GPSMeasureMode).toBe('2-Dimensional Measurement')
+    expect(tags.GPSDifferential).toBe('No Correction')
+    expect(tags.GPSDateTime?.toDate()?.toISOString()).toBe('2026-12-26T05:40:13.000Z')
+  })
+
+  it('does not write GPS time tags when utcTime is omitted', async () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'no-time.jpg')
+    await makeJpeg(file, { date: '2026:12:20 16:05:07' })
+    const res = await writeGps(file, 34.5, 112.4)
+    expect(res.ok, res.error).toBe(true)
+    const tags = await exiftool.read(file)
+    expect(tags.GPSDateTime ?? null).toBeNull()
+    expect(tags.GPSTimeStamp ?? null).toBeNull()
+  })
+
+  it('in-place mode: skips existing GPS by default, overwrite replaces it, backup creates .orig', async () => {
     const dir = tempDir()
     const donorFile = path.join(dir, 'donor.JPG')
     const targetFile = path.join(dir, 'target.JPG')
@@ -109,15 +173,15 @@ describe('写入 GPS', () => {
     expect(fixed.lat).toBeCloseTo(34.57655, 4)
     expect(fixed.lon).toBeCloseTo(112.45132, 4)
     expect(fs.existsSync(targetFile + '.orig')).toBe(true)
-    // 备份里不应有 GPS
+    // The backup must not have GPS
     const backup = await readPhoto(targetFile + '.orig', dir)
     expect(backup.lat).toBeNull()
-    // 已有 GPS 的没被改动
+    // Photos that already had GPS are untouched
     const untouched = await readPhoto(hasFile, dir)
     expect(untouched.lat).toBeCloseTo(1, 4)
   })
 
-  it('复制模式：保留相对目录结构，原文件不变，已有 GPS 的原样复制', async () => {
+  it('copy mode: keeps the relative directory structure, leaves originals unchanged, copies existing-GPS files as-is', async () => {
     const dir = tempDir()
     const inDir = path.join(dir, 'in')
     const outDir = path.join(dir, 'out')
@@ -138,19 +202,19 @@ describe('写入 GPS', () => {
     expect(summary.copied).toBe(2)
     expect(summary.failed).toBe(0)
 
-    // 原文件不变
+    // Originals unchanged
     expect(fs.readFileSync(targetFile).equals(targetBefore)).toBe(true)
-    // 目录结构保留
+    // Directory structure preserved
     expect(fs.existsSync(path.join(outDir, 'donor.JPG'))).toBe(true)
     expect(fs.existsSync(path.join(outDir, 'raw', 'target.JPG'))).toBe(true)
     expect(fs.existsSync(path.join(outDir, 'jpeg', 'has.JPG'))).toBe(true)
-    // 副本有 GPS
+    // The copy has GPS
     const fixed = await readPhoto(path.join(outDir, 'raw', 'target.JPG'), outDir)
     expect(fixed.lat).toBeCloseTo(34.57655, 4)
     expect(fixed.lon).toBeCloseTo(112.45132, 4)
   })
 
-  it('复制模式目标已存在时报错，不覆盖', async () => {
+  it('copy mode fails without overwriting when the output file already exists', async () => {
     const dir = tempDir()
     const inDir = path.join(dir, 'in')
     const outDir = path.join(dir, 'out')
@@ -169,7 +233,7 @@ describe('写入 GPS', () => {
     expect(fs.readFileSync(path.join(outDir, 'a.JPG')).equals(existing)).toBe(true)
   })
 
-  it('就近模式端到端：按时间匹配不同供体', async () => {
+  it('nearest mode end to end: matches different donors by time', async () => {
     const dir = tempDir()
     await makeJpeg(path.join(dir, 'd1.JPG'), { date: '2026:12:20 16:00:00', lat: 30, lon: 110 })
     await makeJpeg(path.join(dir, 't1.JPG'), { date: '2026:12:20 16:05:00' })
@@ -195,13 +259,44 @@ describe('写入 GPS', () => {
     expect((await readPhoto(path.join(dir, 't2.JPG'), dir)).lat).toBeCloseTo(31, 4)
     expect((await readPhoto(path.join(dir, 't3.JPG'), dir)).lat).toBeNull()
   })
+
+  it('takes the written GPS time from the target shooting time, not the donor shooting time', async () => {
+    const dir = tempDir()
+    await makeJpeg(path.join(dir, 'donor.JPG'), {
+      date: '2026:12:20 16:44:49',
+      offset: '+08:00',
+      lat: 34.744763,
+      lon: 112.396166
+    })
+    await makeJpeg(path.join(dir, 'target.JPG'), {
+      date: '2026:12:26 13:40:13',
+      offset: '+08:00'
+    })
+    const { files } = await collectInputs([path.join(dir, 'target.JPG')])
+    const targets = await readPhotos(files)
+    const { files: donorFiles } = await collectInputs([path.join(dir, 'donor.JPG')])
+    const donor = (await readPhotos(donorFiles))[0]
+    const summary = await applyFixes(planFixes(targets, { singleDonor: donor }), {
+      mode: 'inplace',
+      backup: false
+    })
+    expect(summary.written).toBe(1)
+    const tags = await exiftool.read(path.join(dir, 'target.JPG'))
+    expect(rawValueOf(tags.GPSDateStamp)).toBe('2026:12:26')
+    expect(rawValueOf(tags.GPSTimeStamp)).toBe('05:40:13')
+    expect(tags.GPSDateTime?.toDate()?.toISOString()).toBe('2026-12-26T05:40:13.000Z')
+    // Original fields such as shooting time stay unchanged
+    const fixed = await readPhoto(path.join(dir, 'target.JPG'), dir)
+    expect(fixed.takenAt?.getHours()).toBe(13)
+    expect(fixed.takenAt?.getMinutes()).toBe(40)
+  })
 })
 
-// 可选：用真实样片跑一遍写入验证
+// Optional: run a write verification against a real sample photo
 //   GPSCOPY_TEST_ARW=/path/to/A7M5.ARW pnpm test
 const realSample = process.env.GPSCOPY_TEST_ARW
-describe.skipIf(!realSample)('真实样片（GPSCOPY_TEST_ARW）', () => {
-  it('复制真实样片并写入 GPS 后能读回', async () => {
+describe.skipIf(!realSample)('real sample (GPSCOPY_TEST_ARW)', () => {
+  it('copies a real sample, writes GPS, and reads it back', async () => {
     const dir = tempDir()
     const dest = path.join(dir, path.basename(realSample!))
     fs.copyFileSync(realSample!, dest)

@@ -1,17 +1,22 @@
 export interface PhotoInfo {
-  /** 绝对路径 */
+  /** Absolute path */
   path: string
-  /** 绝对路径的基准目录（用于 --output 时保持目录结构） */
+  /** Base directory of the absolute path (used to preserve structure with --output) */
   baseDir: string
   filename: string
-  /** 拍摄时间（EXIF DateTimeOriginal / CreateDate） */
+  /** Shooting time (EXIF DateTimeOriginal / CreateDate), built from the EXIF wall time */
   takenAt: Date | null
   takenAtRaw: string | null
-  /** 十进制度，南纬/西经为负 */
+  /**
+   * Real UTC instant of the shooting time: wall time converted with the EXIF OffsetTime zone offset.
+   * null when the file carries no timezone offset of its own (only machine/GPS-inferred).
+   */
+  takenAtUtc: Date | null
+  /** Decimal degrees; negative for south latitude / west longitude */
   lat: number | null
   lon: number | null
   model: string | null
-  /** 读取失败时的错误信息 */
+  /** Error message when reading failed */
   error?: string
 }
 

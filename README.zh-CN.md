@@ -16,7 +16,7 @@ pnpm build          # 编译到 dist/
 pnpm link --global  # 之后可直接用 gpscopy 命令（或 node dist/cli.js ...）
 ```
 
-开发时也可以直接 `pnpm dev -- <参数>`（tsx 运行）。
+建议使用 pnpm 11（`npm install -g pnpm@11`）。开发时也可以直接 `pnpm dev -- <参数>`（tsx 运行）。
 
 ## 用法
 
@@ -80,6 +80,18 @@ gpscopy apply ./20261220_牡丹阁 --nearest --output ./fixed
 | `--overwrite` | 已有 GPS 的照片也覆盖写入（默认跳过） |
 | `--dry-run` | 只打印计划，不改任何文件 |
 | `--no-recursive` | 目录不递归子目录 |
+| `--lang <语言>` | 输出语言：`en`（默认）或 `zh-CN` |
+
+### 输出语言
+
+命令行输出和文档以英文为主，内置简体中文翻译目录：
+
+```bash
+gpscopy scan ./20261220_牡丹阁 --lang zh-CN     # --lang 放在子命令前后都可以
+GPSCOPY_LANG=zh-CN gpscopy scan ./20261220_牡丹阁
+```
+
+优先级：`--lang` > 环境变量 `GPSCOPY_LANG` > 英文。支持 `en`、`zh-CN`（`zh`、`zh_CN`、`en-US` 等标签会自动归一化）。不支持的语言会报错并以退出码 1 退出。
 
 ## 支持格式
 
@@ -90,13 +102,30 @@ gpscopy apply ./20261220_牡丹阁 --nearest --output ./fixed
 
 写入后会自动重新读取坐标校验；南纬/西经（负坐标）按 ExifTool 的带符号十进制度写入并正确设置 N/S/E/W。
 
+## 会写入哪些字段
+
+坐标来自供体；GPS 时间与状态字段取自**目标照片自身**，让 GPS 块与相机原生拍出的文件一致：
+
+| 标签 | 值 |
+|---|---|
+| `GPSLatitude` / `GPSLatitudeRef`、`GPSLongitude` / `GPSLongitudeRef` | 供体坐标（自动设置 N/S/E/W） |
+| `GPSVersionID` | `2.3.0.0` |
+| `GPSMapDatum` | `WGS-84` |
+| `GPSTimeStamp` + `GPSDateStamp` → `GPSDateTime` | 目标自身拍摄时间（`DateTimeOriginal`）按文件里的 `OffsetTimeOriginal` / `OffsetTime` 换算成 UTC（整秒，与相机原生文件一致） |
+| `GPSStatus` | `Measurement Active` |
+| `GPSMeasureMode` | `2-Dimensional Measurement` |
+| `GPSDifferential` | `No Correction` |
+
+- 不复制海拔。
+- 目标文件本身没有时区偏移（`OffsetTime*`）时不写 GPS 时间（不使用推断时区），坐标和状态字段照常写入。
+- 其他元数据（`DateTimeOriginal`、`OffsetTime*`、`SubSecTime*`、`XMP`、MakerNotes、内嵌预览图）由 ExifTool 保留。
+
 ## 安全说明
 
 - 默认跳过已经有 GPS 的照片；`--dry-run` 可以预览全部写入计划（目标、供体、时间差）
 - 原地模式建议加 `--backup`；复制模式不改原文件
 - 复制模式按目录结构输出，不再像旧 PhotoMate 那样平铺覆盖同名文件
 - 输出文件 / 备份文件已存在时会报错而不是覆盖
-- 只复制经纬度（并写 `GPSVersionID 2.3.0.0`、`GPSMapDatum WGS-84`），不复制海拔
 
 ## 开发与测试
 
@@ -113,12 +142,20 @@ GPSCOPY_TEST_ARW=/path/to/A7M5.ARW pnpm test
 
 ```
 src/
-  cli.ts        命令：show / scan / apply
+  cli.ts        命令：show / scan / apply（含 --lang 处理）
   exif.ts       EXIF 读取与写入（exiftool-vendored），写入后校验
   match.ts      单供体 / 就近匹配的写入计划
   apply.ts      原地写入（含备份）与复制模式
   resolve.ts    文件/目录/glob 展开与相对路径
   format.ts     坐标、时间、时长的格式化
   extensions.ts 支持的格式
+  i18n/
+    index.ts     语言解析、t() 占位符插值
+    en.ts        英文消息目录（默认）
+    zh-CN.ts     简体中文翻译目录
 tests/          vitest 单元测试 + 基于最小 JPEG 的端到端测试
 ```
+
+## License
+
+[MIT](LICENSE)

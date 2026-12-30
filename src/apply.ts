@@ -1,6 +1,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { writeGps } from './exif.js'
+import { t } from './i18n/index.js'
 import { PlannedFix } from './match.js'
 import { relativeToBase } from './resolve.js'
 import { hasGps } from './types.js'
@@ -9,7 +10,7 @@ import { formatCoords } from './format.js'
 export interface ApplyOptions {
   mode: 'inplace' | 'copy'
   outputDir?: string
-  /** 原地写入前备份为 <文件名>.orig */
+  /** Back up each file to <filename>.orig before writing in place */
   backup: boolean
   onResult?: (r: ResultLine) => void
 }
@@ -63,7 +64,7 @@ export async function applyFixes(fixes: PlannedFix[], opts: ApplyOptions): Promi
 
     if (opts.mode === 'inplace') {
       if (!wantsWrite) {
-        emit({ fix, status: 'skipped', message: fix.note ?? '跳过' })
+        emit({ fix, status: 'skipped', message: fix.note ?? t('common.skipped') })
         continue
       }
       const donor = fix.donor!
@@ -71,57 +72,92 @@ export async function applyFixes(fixes: PlannedFix[], opts: ApplyOptions): Promi
       if (opts.backup) {
         backupPath = target.path + '.orig'
         if (isExists(backupPath)) {
-          emit({ fix, status: 'failed', message: `备份文件已存在：${backupPath}` })
+          emit({ fix, status: 'failed', message: t('apply.errBackupExists', { path: backupPath }) })
           continue
         }
       }
       try {
         if (backupPath) fs.copyFileSync(target.path, backupPath)
       } catch (e) {
-        emit({ fix, status: 'failed', message: `创建备份失败：${e instanceof Error ? e.message : String(e)}` })
+        emit({
+          fix,
+          status: 'failed',
+          message: t('apply.errBackupFailed', { error: e instanceof Error ? e.message : String(e) })
+        })
         continue
       }
-      const res = await writeGps(target.path, donor.lat!, donor.lon!)
+      const res = await writeGps(target.path, donor.lat!, donor.lon!, {
+        utcTime: target.takenAtUtc
+      })
       if (!res.ok) {
-        emit({ fix, status: 'failed', message: res.error ?? '写入失败' })
+        emit({ fix, status: 'failed', message: res.error ?? t('apply.errWriteFailed') })
         continue
       }
+      const coords = formatCoords(donor.lat!, donor.lon!)
       emit({
         fix,
         status: 'written',
-        message: `写入 ${formatCoords(donor.lat!, donor.lon!)}${fix.timeDiffMs !== null ? '' : '（供体无拍摄时间）'}`
+        message:
+          fix.timeDiffMs !== null
+            ? t('apply.msgWritten', { coords })
+            : t('apply.msgWrittenNoTime', { coords })
       })
       continue
     }
 
-    // copy 模式：所有目标都复制到输出目录，需要修复的在副本上写 GPS，已有 GPS 的原样复制
+    // Copy mode: every target is copied to the output directory; files that need fixing
+    // get GPS written on the copy, files that already have GPS are copied as-is.
     if (!opts.outputDir) {
-      emit({ fix, status: 'failed', message: '复制模式缺少输出目录' })
+      emit({ fix, status: 'failed', message: t('apply.errCopyModeNoOutput') })
       continue
     }
     const dest = path.join(opts.outputDir, relativeToBase(target))
     if (isExists(dest)) {
-      emit({ fix, status: 'failed', message: `输出文件已存在：${dest}` })
+      emit({ fix, status: 'failed', message: t('apply.errOutputExists', { path: dest }) })
       continue
     }
     try {
       copyPreserveTimes(target.path, dest)
     } catch (e) {
-      emit({ fix, status: 'failed', message: `复制失败：${e instanceof Error ? e.message : String(e)}` })
+      emit({
+        fix,
+        status: 'failed',
+        message: t('apply.errCopyFailed', { error: e instanceof Error ? e.message : String(e) })
+      })
       continue
     }
     if (!wantsWrite) {
       const has = hasGps(target)
-      emit({ fix, status: 'copied', message: has ? '原样复制（已有 GPS）' : `原样复制（${fix.note ?? '跳过'}）` })
+      emit({
+        fix,
+        status: 'copied',
+        message: has
+          ? t('apply.msgCopiedHasGps')
+          : t('apply.msgCopiedNote', { note: fix.note ?? t('common.skipped') })
+      })
       continue
     }
     const donor = fix.donor!
-    const res = await writeGps(dest, donor.lat!, donor.lon!)
+    const res = await writeGps(dest, donor.lat!, donor.lon!, {
+      utcTime: target.takenAtUtc
+    })
     if (!res.ok) {
-      emit({ fix, status: 'failed', message: `${res.error ?? '写入失败'}（副本位于 ${dest}）` })
+      const error = res.error ?? t('apply.errWriteFailed')
+      emit({
+        fix,
+        status: 'failed',
+        message: t('apply.errWriteCopyFailed', { error, dest })
+      })
       continue
     }
-    emit({ fix, status: 'written', message: `写入副本 ${formatCoords(donor.lat!, donor.lon!)} → ${dest}` })
+    emit({
+      fix,
+      status: 'written',
+      message: t('apply.msgWrittenCopy', {
+        coords: formatCoords(donor.lat!, donor.lon!),
+        dest
+      })
+    })
   }
 
   return summary

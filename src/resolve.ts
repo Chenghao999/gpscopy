@@ -2,6 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { glob } from 'tinyglobby'
 import { isImageFile } from './extensions.js'
+import { t } from './i18n/index.js'
 
 export interface InputFile {
   path: string
@@ -14,7 +15,7 @@ export interface CollectResult {
 }
 
 function isHiddenName(name: string): boolean {
-  // 跳过隐藏文件/目录（.git、.Trashes 等）与 macOS AppleDouble（._xxx）
+  // Skip hidden files/directories (.git, .Trashes, ...) and macOS AppleDouble (._xxx)
   return name.startsWith('.')
 }
 
@@ -39,10 +40,10 @@ export function walkImages(dir: string, recursive: boolean, out: string[] = []):
 }
 
 /**
- * 把命令行里的文件 / 目录 / glob 展开成去重后的图片列表。
- * - 目录：递归扫描（可关闭），baseDir = 该目录
- * - 文件：baseDir = 所在目录
- * - glob：baseDir = 当前工作目录
+ * Expand command-line files / directories / globs into a deduplicated image list.
+ * - Directory: recursive scan (can be disabled); baseDir = that directory
+ * - File: baseDir = its parent directory
+ * - Glob: baseDir = current working directory
  */
 export async function collectInputs(
   patterns: string[],
@@ -72,11 +73,11 @@ export async function collectInputs(
     }
     if (stat?.isFile()) {
       if (isImageFile(abs)) add(abs, path.dirname(abs))
-      else warnings.push(`不支持的格式，已忽略：${pattern}`)
+      else warnings.push(t('resolve.warnUnsupported', { path: pattern }))
       continue
     }
 
-    // 当作 glob 处理
+    // Treat as a glob
     let matches: string[] = []
     try {
       matches = await glob(pattern, {
@@ -86,12 +87,17 @@ export async function collectInputs(
         dot: false
       })
     } catch (e) {
-      warnings.push(`无法解析路径 ${pattern}：${e instanceof Error ? e.message : String(e)}`)
+      warnings.push(
+        t('resolve.warnBadPattern', {
+          path: pattern,
+          error: e instanceof Error ? e.message : String(e)
+        })
+      )
       continue
     }
     const images = matches.filter((m) => isImageFile(m)).sort()
     if (images.length === 0) {
-      warnings.push(`没有匹配到图片：${pattern}`)
+      warnings.push(t('resolve.warnNoMatch', { path: pattern }))
       continue
     }
     for (const f of images) add(f, process.cwd())
@@ -101,7 +107,7 @@ export async function collectInputs(
   return { files, warnings }
 }
 
-/** 目标在输出目录中的相对路径（保持原本的目录结构） */
+/** Relative path of a target under the output directory (keeps the original directory structure) */
 export function relativeToBase(file: InputFile): string {
   const rel = path.relative(file.baseDir, file.path)
   if (rel.startsWith('..') || path.isAbsolute(rel)) return path.basename(file.path)

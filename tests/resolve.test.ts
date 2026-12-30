@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 describe('walkImages', () => {
-  it('递归扫描支持的格式，跳过隐藏目录与非图片', () => {
+  it('recursively scans supported formats and skips hidden directories and non-images', () => {
     const root = tempTree()
     const files = walkImages(root, true).map((f) => path.relative(root, f))
     expect(files).toEqual([
@@ -43,14 +43,14 @@ describe('walkImages', () => {
     ])
   })
 
-  it('recursive=false 只扫描当前目录', () => {
+  it('scans only the current directory when recursive=false', () => {
     const root = tempTree()
     expect(walkImages(root, false)).toEqual([])
   })
 })
 
 describe('collectInputs', () => {
-  it('目录输入的 baseDir 是该目录', async () => {
+  it('uses the directory as baseDir for directory input', async () => {
     const root = tempTree()
     const { files, warnings } = await collectInputs([root])
     expect(warnings).toEqual([])
@@ -58,7 +58,7 @@ describe('collectInputs', () => {
     expect(files.every((f) => f.baseDir === root)).toBe(true)
   })
 
-  it('文件输入保留文件名，不支持的文件给出警告', async () => {
+  it('keeps file input and warns about unsupported files', async () => {
     const root = tempTree()
     const { files, warnings } = await collectInputs([path.join(root, 'raw/A.ARW'), path.join(root, 'notes.txt')])
     expect(files.map((f) => path.basename(f.path))).toEqual(['A.ARW'])
@@ -66,19 +66,19 @@ describe('collectInputs', () => {
     expect(warnings).toHaveLength(1)
   })
 
-  it('重复路径只保留一次', async () => {
+  it('deduplicates repeated paths', async () => {
     const root = tempTree()
     const { files } = await collectInputs([root, path.join(root, 'raw/A.ARW')])
     expect(files).toHaveLength(6)
   })
 
-  it('支持 glob 通配符（大小写文件名过滤）', async () => {
+  it('supports glob patterns (with case-sensitive filename matching)', async () => {
     const root = tempTree()
     const { files } = await collectInputs([`${root}/**/*.ARW`])
     expect(files.map((f) => path.basename(f.path))).toEqual(['A.ARW'])
   })
 
-  it('不存在的路径给出警告', async () => {
+  it('warns about paths that do not exist', async () => {
     const { warnings } = await collectInputs(['/definitely/not/exist/gpscopy'])
     expect(warnings).toHaveLength(1)
   })

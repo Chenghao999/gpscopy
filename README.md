@@ -80,6 +80,18 @@ gpscopy apply ./20261220_trip --nearest --output ./fixed
 | `--overwrite` | Also overwrite photos that already have GPS (skipped by default) |
 | `--dry-run` | Only print the plan, touch nothing |
 | `--no-recursive` | Do not descend into subdirectories |
+| `--lang <locale>` | Output language: `en` (default) or `zh-CN` |
+
+### Output language
+
+The CLI and docs use English by default. Chinese output is available via the built-in translation catalog:
+
+```bash
+gpscopy scan ./20261220_trip --lang zh-CN     # --lang works before or after the subcommand
+GPSCOPY_LANG=zh-CN gpscopy scan ./20261220_trip
+```
+
+Priority: `--lang` > `GPSCOPY_LANG` environment variable > English. Supported values: `en`, `zh-CN` (tags like `zh`, `zh_CN`, `en-US` are normalized). Unsupported values print an error and exit with code 1.
 
 ## Supported formats
 
@@ -90,13 +102,30 @@ gpscopy apply ./20261220_trip --nearest --output ./fixed
 
 After writing, the coordinates are read back and verified. Southern/western hemispheres (negative coordinates) are written as signed decimal degrees, with the correct N/S/E/W refs.
 
+## What gets written
+
+GPS coordinates are copied from the donor; the GPS time and status fields are derived from the **target photo itself**, so the GPS block matches what a camera writes natively:
+
+| Tag | Value |
+|---|---|
+| `GPSLatitude` / `GPSLatitudeRef`, `GPSLongitude` / `GPSLongitudeRef` | donor coordinates (N/S/E/W set automatically) |
+| `GPSVersionID` | `2.3.0.0` |
+| `GPSMapDatum` | `WGS-84` |
+| `GPSTimeStamp` + `GPSDateStamp` → `GPSDateTime` | target's own shooting time (`DateTimeOriginal`) converted to UTC using the file's `OffsetTimeOriginal` / `OffsetTime` (whole seconds, same as camera-native files) |
+| `GPSStatus` | `Measurement Active` |
+| `GPSMeasureMode` | `2-Dimensional Measurement` |
+| `GPSDifferential` | `No Correction` |
+
+- Altitude is not copied.
+- If the target file carries no timezone offset of its own (`OffsetTime*`), no GPS time is written (inferred zones are never used); coordinates and status fields are still written.
+- Other metadata (`DateTimeOriginal`, `OffsetTime*`, `SubSecTime*`, `XMP`, MakerNotes, embedded previews) is preserved by ExifTool.
+
 ## Safety
 
 - Photos that already have GPS are skipped by default; `--dry-run` shows the whole plan (target, donor, time difference)
 - Use `--backup` with in-place mode; copy mode never modifies originals
 - Copy mode keeps the folder structure (no more flattening/overwriting same-named files like the old PhotoMate)
 - Existing output / backup files cause an error rather than being overwritten
-- Only latitude and longitude are copied (plus `GPSVersionID 2.3.0.0` and `GPSMapDatum WGS-84`); altitude is not copied
 
 ## Development & tests
 
@@ -113,13 +142,17 @@ GPSCOPY_TEST_ARW=/path/to/A7M5.ARW pnpm test
 
 ```
 src/
-  cli.ts         commands: show / scan / apply
+  cli.ts         commands: show / scan / apply (+ --lang handling)
   exif.ts        EXIF read/write (exiftool-vendored) with read-back verification
   match.ts       write plan for single-donor / nearest-time matching
   apply.ts       in-place write (with backup) and copy mode
   resolve.ts     expand files/folders/globs and compute relative paths
   format.ts      coordinate, time and duration formatting
   extensions.ts  supported formats
+  i18n/
+    index.ts     locale resolution, t() interpolation
+    en.ts        English message catalog (default)
+    zh-CN.ts     Simplified Chinese translation catalog
 tests/           vitest unit tests + end-to-end tests on a minimal JPEG fixture
 ```
 
