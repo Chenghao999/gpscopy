@@ -1,8 +1,8 @@
 {
   "name": "gpscopy",
   "version": "0.1.0",
-  "description": "跨平台照片 GPS 复制工具：从带 GPS 的照片读取坐标，批量写入其他照片",
-  "license": "MIT",
+  "description": "Cross-platform photo GPS copy CLI: read coordinates from photos that have GPS and batch-write them into photos missing GPS",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "https://github.com/Chenghao999/gpscopy.git"

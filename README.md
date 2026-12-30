@@ -158,4 +158,6 @@ tests/           vitest unit tests + end-to-end tests on a minimal JPEG fixture
 
 ## License
 
-[MIT](LICENSE)
+[MIT Non-Commercial License (MIT-NC)](LICENSE)
+
+This project is licensed under MIT-NC: you are free to use, copy, modify, merge, publish, distribute and/or sublicense the Software for **non-commercial** purposes, provided the copyright notice and permission notice are kept. **Commercial use** (selling the Software, offering paid/ad-supported services based on it, or incorporating it into a commercial product or service) requires prior written permission from the copyright holder. The Software is provided "AS IS", without warranty of any kind.
