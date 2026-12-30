@@ -1,3 +1,4 @@
+import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { formatCoords, formatDiff, parseDurationMs } from '../src/format.js'
 import { isImageFile } from '../src/extensions.js'
@@ -71,7 +72,7 @@ describe('extensions', () => {
 
 describe('relativeToBase', () => {
   it('preserves the relative directory structure', () => {
-    expect(relativeToBase({ path: '/a/trip/raw/x.ARW', baseDir: '/a/trip' })).toBe('raw/x.ARW')
+    expect(relativeToBase({ path: '/a/trip/raw/x.ARW', baseDir: '/a/trip' })).toBe(path.join('raw', 'x.ARW'))
     expect(relativeToBase({ path: '/a/x.ARW', baseDir: '/a' })).toBe('x.ARW')
   })
   it('falls back to the filename when baseDir does not contain the file', () => {

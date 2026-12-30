@@ -15,6 +15,7 @@
 - [x] Metadata: when EXIF GPS is missing, fall back to `XMP:GPSLatitude/GPSLongitude` on read (exiftool-vendored merges XMP-exif GPS under the same names; EXIF wins, negative S/W values handled; covered by tests). Writing XMP GPS was evaluated and intentionally left out: EXIF GPS is what viewers read, and mirroring coordinates into XMP would duplicate data (can become an optional flag later)
 - [x] Windows install and usage notes in README (EN + zh-CN)
 - [x] License: GPL-3.0 (GPLv3 text in `LICENSE`, `package.json` -> `GPL-3.0-only`)
+- [x] CI: GitHub Actions (`.github/workflows/ci.yml`) running typecheck + test + build on ubuntu / macOS / Windows with Node 20 and 22, plus a CLI smoke test (includes an EXIF write round-trip with the bundled ExifTool on windows-latest)
 - [x] vitest tests (including a real A7M5 ARW write check)
 
 ## Backlog

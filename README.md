@@ -1,5 +1,6 @@
 # gpscopy
 
+[![CI](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml/badge.svg)](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)

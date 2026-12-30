@@ -77,10 +77,12 @@ export async function collectInputs(
       continue
     }
 
-    // Treat as a glob
+    // Treat as a glob. tinyglobby expects forward slashes in patterns, which matters
+    // on Windows where users type backslash paths (e.g. "D:\Photos\donors\*.ARW").
+    const globPattern = pattern.replace(/\\/g, '/')
     let matches: string[] = []
     try {
-      matches = await glob(pattern, {
+      matches = await glob(globPattern, {
         absolute: true,
         onlyFiles: true,
         expandDirectories: false,

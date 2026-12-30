@@ -74,7 +74,8 @@ describe('collectInputs', () => {
 
   it('supports glob patterns (with case-sensitive filename matching)', async () => {
     const root = tempTree()
-    const { files } = await collectInputs([`${root}/**/*.ARW`])
+    const rootPosix = root.split(path.sep).join('/')
+    const { files } = await collectInputs([`${rootPosix}/**/*.ARW`])
     expect(files.map((f) => path.basename(f.path))).toEqual(['A.ARW'])
   })
 
