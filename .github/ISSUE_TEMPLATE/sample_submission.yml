@@ -1,0 +1,55 @@
+name: 📷 Sample submission / 提供测试样片
+description: Share a photo that fails to read or write, so support for that camera/format can be improved / 提供读取或写入异常的照片，帮助适配新机型与格式
+title: "[Sample] "
+labels: ["sample"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        样片只用于验证 gpscopy 的读取/写入兼容性。**请勿上传私人照片或带敏感 GPS 位置的照片**；可用相近场景的测试照片，或先移除敏感信息。
+  - type: input
+    id: camera
+    attributes:
+      label: Camera / phone make and model / 相机或手机型号
+      placeholder: "Sony Alpha 7 V (ILCE-7M5), Nikon Z8, Canon EOS R6 Mark III, iPhone 16…"
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: File format / 文件格式
+      placeholder: "ARW / HEIC / HIF / CR2 / CR3 / NEF / RAF / DNG / JPG…"
+    validations:
+      required: true
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What is the problem? / 问题是
+      multiple: true
+      options:
+        - GPS not detected on a photo that has GPS / 有 GPS 但读不到
+        - GPS cannot be written / 写不进去
+        - Wrong shooting time / time matching issue / 拍摄时间或就近匹配不对
+        - GPS read back differs after writing / 写入后读回不一致
+        - Other (describe below) / 其他（请在下方说明）
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Sample link (cloud drive / repo release, not attached directly) / 样片链接
+      placeholder: "https://… (please share 1–2 files, not a whole folder)"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / 说明
+      placeholder: "Which command failed, expected coordinates/time, how the photo was shot (e.g. camera GPS, phone app, GPS logger)…"
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Permission / 授权与隐私
+      options:
+        - label: The sample contains no private or sensitive information and may be used to test gpscopy. / 样片不含隐私或敏感信息，可用于测试 gpscopy
+          required: true

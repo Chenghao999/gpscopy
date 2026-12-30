@@ -1,0 +1,36 @@
+name: 💡 Feature request / 功能建议
+description: Suggest a new format, option, language or improvement / 新机型格式、命令行选项、界面语言或改进建议
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve? / 想解决什么问题
+      placeholder: "e.g. my camera writes GPS only in XMP; I want to batch-apply GPS from a GPS logger track in time order…"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution / 建议的方案
+      placeholder: Command example, expected output or behaviour.
+  - type: input
+    id: camera
+    attributes:
+      label: Related camera / format / 相关机型或格式
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 类别
+      multiple: true
+      options:
+        - New camera RAW / HEIF format / 新机型或格式
+        - GPS matching or writing options / GPS 匹配或写入选项
+        - Metadata (XMP, IPTC, altitude…) / 元数据
+        - CLI output / UX / 命令行体验
+        - i18n / translations / 多语言与翻译
+        - Packaging / Windows usage / 打包与 Windows 使用
+        - Other / 其他
+    validations:
+      required: true

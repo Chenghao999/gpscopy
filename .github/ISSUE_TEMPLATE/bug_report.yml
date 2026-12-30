@@ -1,0 +1,52 @@
+name: 🐞 Bug report / 问题反馈
+description: Something does not work (crash, wrong GPS, wrong time matching, write failure…) / 功能异常或结果不对
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the feedback! 感谢反馈！请尽量附上**可复现的命令与输出**（不要上传含隐私的照片；需要提供样片请改用「Sample submission」模板）。
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / 发生了什么
+      placeholder: e.g. `apply` wrote wrong coordinates / `scan` reported no GPS on a photo that has GPS…
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and full output / 命令与完整输出
+      description: Include the exact command line and the full output (including warnings).
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, Node.js and pnpm versions / 系统与版本
+      placeholder: "Windows 11 x64 / Node 22.13 / pnpm 11.18.0"
+    validations:
+      required: true
+  - type: input
+    id: camera
+    attributes:
+      label: Photo format and camera / 照片格式与相机
+      placeholder: "Sony Alpha 7 V (ILCE-7M5) ARW + JPG, iPhone 16 HEIC, …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result and anything else / 期望结果与补充
+      placeholder: What you expected and any workaround you found.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist / 检查
+      options:
+        - label: I tried `--dry-run` and confirmed this is not expected behavior. / 已用 `--dry-run` 确认不是预期行为
+          required: false
+        - label: I removed personal photos / private metadata from the output above. / 已删除输出中的个人照片与隐私信息
+          required: true
