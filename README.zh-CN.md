@@ -1,10 +1,31 @@
 # gpscopy
 
+[![License: MIT-NC](https://img.shields.io/badge/license-MIT--NC-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#支持格式)
+[![GitHub stars](https://img.shields.io/github/stars/Chenghao999/gpscopy.svg)](https://github.com/Chenghao999/gpscopy/stargazers)
+
 > [English](README.md) · 简体中文
 
 跨平台照片 GPS 复制工具（Node.js CLI）：从一张带 GPS 的照片读取坐标，批量写入其他缺少 GPS 的照片。
 
 解决的实际问题：拍摄时忘记打开手机定位，部分照片没有 GPS；事后用一张（或多张）有 GPS 的照片，把坐标批量补到其余照片的 EXIF 里。写入依赖 [ExifTool](https://exiftool.org/)（由 `exiftool-vendored` 自带，Windows / macOS / Linux 无需另外安装）。
+
+## 截图
+
+扫描目录并预览就近匹配计划（`--dry-run`）：
+
+![gpscopy 扫描与 dry-run](docs/screenshots/demo-scan-apply.png)
+
+把 GPS 写入缺少 GPS 的照片（`--nearest --backup`）：
+
+![gpscopy 写入](docs/screenshots/demo-apply.png)
+
+中文命令行输出（`--lang zh-CN`）：
+
+![gpscopy 中文输出](docs/screenshots/demo-zh.png)
 
 ## 安装
 

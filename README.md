@@ -1,10 +1,31 @@
 # gpscopy
 
+[![License: MIT-NC](https://img.shields.io/badge/license-MIT--NC-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#supported-formats)
+[![GitHub stars](https://img.shields.io/github/stars/Chenghao999/gpscopy.svg)](https://github.com/Chenghao999/gpscopy/stargazers)
+
 > English · [Chinese](README.zh-CN.md)
 
 A cross-platform photo GPS copy tool (Node.js CLI): read the GPS coordinates from a photo that has them, and batch-write them into other photos that are missing GPS.
 
 The real-world problem it solves: you forgot to turn on phone location while shooting, so some photos have no GPS. Later, with one (or several) photos that do have GPS, you copy the coordinates in bulk into the EXIF of the rest. Writing is done by [ExifTool](https://exiftool.org/) (bundled by `exiftool-vendored`, so there is nothing extra to install on Windows / macOS / Linux).
+
+## Screenshots
+
+Scan a folder and preview a nearest-match plan (`--dry-run`):
+
+![gpscopy scan and dry-run](docs/screenshots/demo-scan-apply.png)
+
+Write GPS into the photos that are missing it (`--nearest --backup`):
+
+![gpscopy apply](docs/screenshots/demo-apply.png)
+
+Chinese CLI output (`--lang zh-CN`):
+
+![gpscopy Chinese output](docs/screenshots/demo-zh.png)
 
 ## Install
 
