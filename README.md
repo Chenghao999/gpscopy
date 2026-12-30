@@ -1,6 +1,6 @@
 # gpscopy
 
-[![License: MIT-NC](https://img.shields.io/badge/license-MIT--NC-blue.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -179,6 +179,10 @@ tests/           vitest unit tests + end-to-end tests on a minimal JPEG fixture
 
 ## License
 
-[MIT Non-Commercial License (MIT-NC)](LICENSE)
+[GNU General Public License v3.0 (GPL-3.0)](LICENSE)
 
-This project is licensed under MIT-NC: you are free to use, copy, modify, merge, publish, distribute and/or sublicense the Software for **non-commercial** purposes, provided the copyright notice and permission notice are kept. **Commercial use** (selling the Software, offering paid/ad-supported services based on it, or incorporating it into a commercial product or service) requires prior written permission from the copyright holder. The Software is provided "AS IS", without warranty of any kind.
+Copyright (C) 2026 gpscopy.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 of the License.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.

@@ -1,6 +1,6 @@
 # gpscopy
 
-[![License: MIT-NC](https://img.shields.io/badge/license-MIT--NC-blue.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -179,6 +179,10 @@ tests/          vitest 单元测试 + 基于最小 JPEG 的端到端测试
 
 ## 许可协议（License）
 
-[MIT Non-Commercial License（MIT-NC，MIT 非商业许可）](LICENSE)
+[GNU General Public License v3.0（GPL-3.0，GNU 通用公共许可协议第 3 版）](LICENSE)
 
-本项目采用 MIT-NC 协议：允许任何人免费地**非商业**使用、复制、修改、合并、发布、分发和/或再授权本软件，须保留版权声明和许可声明。**商业使用**（销售本软件、以本软件提供付费或带广告的服务、将其并入商业产品或服务等）必须事先获得版权持有人的书面许可。本软件按"原样"提供，不附带任何明示或暗示的担保。
+Copyright (C) 2026 gpscopy。
+
+本程序是自由软件：你可以依据自由软件基金会发布的 GNU 通用公共许可协议第 3 版的条款重新分发和/或修改本程序。
+
+本程序按"原样"分发，不提供任何担保，甚至不包含对适销性或特定用途适用性的默示担保。详情请参阅 GNU 通用公共许可协议。你应该已经随本程序收到一份 GNU 通用公共许可协议的副本（见 `LICENSE`）；如果没有，请访问 <https://www.gnu.org/licenses/>。
