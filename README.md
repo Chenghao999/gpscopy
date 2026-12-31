@@ -1,6 +1,7 @@
 # gpscopy
 
 [![CI](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml/badge.svg)](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml)
+[![Status: usable](https://img.shields.io/badge/status-usable-brightgreen.svg)](#status)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -13,6 +14,16 @@
 A cross-platform photo GPS copy tool (Node.js CLI): read the GPS coordinates from a photo that has them, and batch-write them into other photos that are missing GPS.
 
 The real-world problem it solves: you forgot to turn on phone location while shooting, so some photos have no GPS. Later, with one (or several) photos that do have GPS, you copy the coordinates in bulk into the EXIF of the rest. Writing is done by [ExifTool](https://exiftool.org/) (bundled by `exiftool-vendored`, so there is nothing extra to install on Windows / macOS / Linux).
+
+## Status
+
+**Usable — verified.** Last verified on 2026-12-31 on a real Sony Alpha 7 V (ILCE-7M5) shoot: 162 photos (81 ARW + 81 HIF pairs).
+
+- `scan` found 140 photos with GPS and 22 without
+- `apply --nearest` filled the 22 photos with 0 failures; the written GPS block matches camera-native files, including `GPSTimeStamp` / `GPSDateStamp` (`GPSDateTime`) derived from each photo's own shooting time
+- `exiftool -validate` results stay identical to the untouched camera files; embedded previews / thumbnails are unchanged
+- `gpscopy log` listed the records; `gpscopy rollback` removed the 22 added GPS blocks with 0 failures, and re-applying worked again; shooting time and other metadata stayed intact
+- Tested locally on macOS; Linux and Windows are covered by CI (Node 22 & 24: typecheck, tests including real ExifTool read/write, build, CLI smoke test)
 
 ## Screenshots
 
@@ -128,6 +139,14 @@ gpscopy apply ./20261220_trip --nearest --output ./fixed
 | `--no-recursive` | Do not descend into subdirectories |
 | `--lang <locale>` | Output language: `en` (default) or `zh-CN` |
 | `--log <file>` | Operation journal file (default `~/.gpscopy/journal.jsonl`; env `GPSCOPY_LOG`, `off` disables) |
+
+### Special characters in file names
+
+File and folder names containing spaces, CJK characters, emoji, a narrow no-break space, or characters that are special to shells and glob engines (`[ ] ( ) & $ ; # '`) are supported:
+
+- an existing file or folder path is always used literally (never interpreted as a glob)
+- for glob patterns, the longest existing directory prefix is resolved literally first, then only the remaining part is treated as a pattern — e.g. `gpscopy apply "photos [2026] (client) & backup/*.ARW" --nearest` works
+- a path that starts with `-` must be placed after `--`: `gpscopy scan -- "-weird-name.JPG"`
 
 ### Output language
 

@@ -45,6 +45,34 @@ export function walkImages(dir: string, recursive: boolean, out: string[] = []):
  * - File: baseDir = its parent directory
  * - Glob: baseDir = current working directory
  */
+/**
+ * Split a glob pattern into the longest leading directory that literally exists on disk
+ * and the remaining pattern. This keeps folders whose names contain glob metacharacters
+ * (e.g. "photos [2026] (a) & b/*.ARW", or CJK/space/unicode names) working, because the
+ * literal part is never interpreted by the glob engine.
+ */
+export function splitExistingDirPrefix(globPattern: string): { baseDir: string; rest: string } {
+  let prefix = ''
+  for (let i = 0; i < globPattern.length; i++) {
+    if (globPattern[i] !== '/') continue
+    const candidate = globPattern.slice(0, i)
+    if (candidate === '') continue
+    // Skip a bare Windows drive root like "C:"; deeper boundaries will be checked
+    if (/^[A-Za-z]:$/.test(candidate)) continue
+    try {
+      if (fs.statSync(candidate).isDirectory()) {
+        prefix = candidate
+        continue
+      }
+    } catch {
+      // not an existing directory: the glob pattern starts before this segment
+    }
+    break
+  }
+  if (prefix === '') return { baseDir: process.cwd(), rest: globPattern }
+  return { baseDir: path.resolve(prefix), rest: globPattern.slice(prefix.length + 1) }
+}
+
 export async function collectInputs(
   patterns: string[],
   opts: { recursive?: boolean } = {}
@@ -80,9 +108,11 @@ export async function collectInputs(
     // Treat as a glob. tinyglobby expects forward slashes in patterns, which matters
     // on Windows where users type backslash paths (e.g. "D:\Photos\donors\*.ARW").
     const globPattern = pattern.replace(/\\/g, '/')
+    const { baseDir: globBase, rest: globRest } = splitExistingDirPrefix(globPattern)
     let matches: string[] = []
     try {
-      matches = await glob(globPattern, {
+      matches = await glob(globRest, {
+        cwd: globBase,
         absolute: true,
         onlyFiles: true,
         expandDirectories: false,

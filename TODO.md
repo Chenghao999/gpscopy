@@ -17,6 +17,8 @@
 - [x] License: GPL-3.0 (GPLv3 text in `LICENSE`, `package.json` -> `GPL-3.0-only`)
 - [x] CI: GitHub Actions (`.github/workflows/ci.yml`) running typecheck + test + build on ubuntu / macOS / Windows with Node 22 and 24, plus a CLI smoke test (includes an EXIF write round-trip with the bundled ExifTool on windows-latest)
 - [x] Operation journal + rollback: JSONL record per written photo (donor path/coords, target path, previous GPS state, backup path, exact tags/values written) in `~/.gpscopy/journal.jsonl` (override `--log` / `GPSCOPY_LOG`, keeps the latest 10,000 records, git-ignored via `*.jsonl`, `*.log`, `.gpscopy/`, `logs/`); `gpscopy log` viewer; `gpscopy rollback [--run <id>] [--dry-run]` restores from `.orig` backup, previous GPS, or removes added GPS
+- [x] Special-character-safe file handling: existing paths are used literally; glob patterns resolve the longest existing directory prefix first (folders named like `照片 [2026] (test) & 备份` work); names with spaces, CJK, narrow no-break space and `[ ] ( ) & $ ; # '` covered by tests; paths starting with `-` work after `--`
+- [x] README: Status section + badge marking the tool usable/verified (2026-12-31, real A7 V 162-photo shoot: apply → log → rollback → re-apply, 0 failures)
 - [x] vitest tests (including a real A7M5 ARW write check)
 
 ## Backlog

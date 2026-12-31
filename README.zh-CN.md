@@ -1,6 +1,7 @@
 # gpscopy
 
 [![CI](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml/badge.svg)](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml)
+[![Status: usable](https://img.shields.io/badge/status-usable-brightgreen.svg)](#状态)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -13,6 +14,16 @@
 跨平台照片 GPS 复制工具（Node.js CLI）：从一张带 GPS 的照片读取坐标，批量写入其他缺少 GPS 的照片。
 
 解决的实际问题：拍摄时忘记打开手机定位，部分照片没有 GPS；事后用一张（或多张）有 GPS 的照片，把坐标批量补到其余照片的 EXIF 里。写入依赖 [ExifTool](https://exiftool.org/)（由 `exiftool-vendored` 自带，Windows / macOS / Linux 无需另外安装）。
+
+## 状态
+
+**可用 — 已验证。** 2026-12-31 用真实索尼 Alpha 7 V（ILCE-7M5）拍摄素材验证：共 162 张照片（81 对 ARW + HIF）。
+
+- `scan` 正确识别 140 张有 GPS、22 张没有
+- `apply --nearest` 为这 22 张补全 GPS，0 失败；写入的 GPS 块与相机原生文件一致，包括按每张照片自身拍摄时间换算的 `GPSTimeStamp` / `GPSDateStamp`（`GPSDateTime`）
+- `exiftool -validate` 校验结果与未改动的原相机文件一致；内嵌预览图 / 缩略图不变
+- `gpscopy log` 正常显示记录；`gpscopy rollback` 把新增的 22 个 GPS 块全部移除（0 失败），之后再次 `apply` 也正常；拍摄时间等其他元数据保持不变
+- macOS 本机实测通过；Linux / Windows 由 CI 覆盖（Node 22 & 24：typecheck、含真实 ExifTool 读写的测试、构建、CLI 冒烟）
 
 ## 截图
 
@@ -128,6 +139,14 @@ gpscopy apply ./20261220_牡丹阁 --nearest --output ./fixed
 | `--no-recursive` | 目录不递归子目录 |
 | `--lang <语言>` | 输出语言：`en`（默认）或 `zh-CN` |
 | `--log <文件>` | 操作日志文件（默认 `~/.gpscopy/journal.jsonl`；环境变量 `GPSCOPY_LOG`，设为 `off` 可关闭） |
+
+### 文件名含特殊字符
+
+支持文件名 / 目录名包含空格、中文、emoji、窄空格（U+202F），以及对 shell / glob 有特殊含义的字符（`[ ] ( ) & $ ; # '`）：
+
+- 已存在的文件或目录路径始终按字面路径使用，不会被当作通配符解析
+- 通配符模式会先把「磁盘上实际存在的最长目录前缀」按字面解析，只把剩余部分交给 glob 引擎——例如 `gpscopy apply "照片 [2026] (客户) & 备份/*.ARW" --nearest` 可以正常工作
+- 以 `-` 开头的路径须放在 `--` 之后：`gpscopy scan -- "-weird-name.JPG"`
 
 ### 输出语言
 

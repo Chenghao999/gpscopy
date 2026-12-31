@@ -214,6 +214,27 @@ describe('operation journal + rollback', () => {
     expect((await readPhoto(dest, outDir)).lat).toBeNull()
   })
 
+  it('handles photo names with spaces, CJK, brackets, ampersands and a narrow no-break space', async () => {
+    const dir = tempDir()
+    const donorFile = path.join(dir, '供体 (原图) [A] & 母本.JPG')
+    const targetFile = path.join(dir, '目标 [2026] (1) & 照片\u202F副本.JPG')
+    await makeJpeg(donorFile, { date: '2026-12-26 14:02:03', offset: '+08:00', lat: 34.744763, lon: 112.396166 })
+    await makeJpeg(targetFile, { date: '2026-12-26 13:40:13', offset: '+08:00' })
+    const journal = new Journal({ path: path.join(dir, 'journal.jsonl') })
+
+    const dirPosix = dir.split(path.sep).join('/')
+    await planAndApply([`${dirPosix}/*.JPG`], donorFile, { journal, runId: 'run-special' })
+    const entries = journal.read()
+    expect(entries).toHaveLength(1)
+    expect(entries[0].targetPath).toBe(targetFile)
+    expect((await readPhoto(targetFile, dir)).lat).toBeCloseTo(34.744763, 4)
+
+    const { rollbackRun } = await import('../src/rollback.js')
+    const res = await rollbackRun({ journal })
+    expect(res.removed).toBe(1)
+    expect((await readPhoto(targetFile, dir)).lat).toBeNull()
+  })
+
   it('rolls back only the most recent run by default, or a specific run with --run', async () => {
     const dir = tempDir()
     const donorFile = path.join(dir, 'donor.JPG')
