@@ -32,7 +32,7 @@ afterEach(() => {
 describe('walkImages', () => {
   it('recursively scans supported formats and skips hidden directories and non-images', () => {
     const root = tempTree()
-    const files = walkImages(root, true).map((f) => path.relative(root, f))
+    const files = walkImages(root, true).map((f) => path.relative(root, f).split(path.sep).join('/'))
     expect(files).toEqual([
       'jpeg/A.JPG',
       'jpeg/C.HIF',

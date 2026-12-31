@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml/badge.svg)](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/node-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#supported-formats)
@@ -30,7 +30,7 @@ Chinese CLI output (`--lang zh-CN`):
 
 ## Install
 
-Requires Node.js >= 20.
+Requires Node.js >= 22.13 (pnpm 11 requires Node.js 22.13+).
 
 ```bash
 pnpm install
@@ -42,7 +42,7 @@ Tip: use pnpm 11 (`npm install -g pnpm@11`). During development you can also run
 
 ### Windows
 
-Requires Node.js 20+ and PowerShell (or Windows Terminal / cmd). Install pnpm 11 first if you do not have it: `npm install -g pnpm@11`.
+Requires Node.js 22.13+ and PowerShell (or Windows Terminal / cmd). Install pnpm 11 first if you do not have it: `npm install -g pnpm@11`.
 
 ```powershell
 pnpm install

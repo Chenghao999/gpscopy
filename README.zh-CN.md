@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml/badge.svg)](https://github.com/Chenghao999/gpscopy/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/node-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#支持格式)
@@ -30,7 +30,7 @@
 
 ## 安装
 
-需要 Node.js >= 20。
+需要 Node.js >= 22.13（pnpm 11 要求 Node.js 22.13+）。
 
 ```bash
 pnpm install
@@ -42,7 +42,7 @@ pnpm link --global  # 之后可直接用 gpscopy 命令（或 node dist/cli.js .
 
 ### Windows 使用说明
 
-需要 Node.js 20+ 和 PowerShell（或 Windows Terminal / cmd）。如果没有 pnpm 11，先运行 `npm install -g pnpm@11`。
+需要 Node.js 22.13+ 和 PowerShell（或 Windows Terminal / cmd）。如果没有 pnpm 11，先运行 `npm install -g pnpm@11`。
 
 ```powershell
 pnpm install
