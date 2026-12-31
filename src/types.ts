@@ -12,6 +12,8 @@ export interface PhotoInfo {
    * null when the file carries no timezone offset of its own (only machine/GPS-inferred).
    */
   takenAtUtc: Date | null
+  /** Existing GPSDateTime (GPS UTC time) read from the file, when present */
+  gpsTimeUtc: Date | null
   /** Decimal degrees; negative for south latitude / west longitude */
   lat: number | null
   lon: number | null

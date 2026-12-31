@@ -9,9 +9,13 @@ import { applyFixes } from './apply.js'
 import { hasGps, PhotoInfo } from './types.js'
 import { formatKind } from './extensions.js'
 import { LOCALES, resolveLocale, setLocale, t } from './i18n/index.js'
+import { Journal, newRunId, resolveLogPath } from './journal.js'
+import { rollbackRun } from './rollback.js'
 
 const VERSION = '0.1.0'
 const LANG_OPTION_DESCRIPTION = 'Output language: en (default), zh-CN'
+const LOG_OPTION_DESCRIPTION =
+  'operation journal file (default: ~/.gpscopy/journal.jsonl; env GPSCOPY_LOG, "off" disables)'
 
 function displayPath(p: string): string {
   const rel = path.relative(process.cwd(), p)
@@ -154,6 +158,7 @@ function createProgram(): Command {
     .option('--overwrite', 'also overwrite photos that already have GPS')
     .option('--dry-run', 'only print the plan; do not modify any files')
     .option('--no-recursive', 'do not recurse into subdirectories')
+    .option('--log <file>', LOG_OPTION_DESCRIPTION)
     .option('--lang <locale>', LANG_OPTION_DESCRIPTION)
     .action(async (targets: string[], opts: {
       from?: string
@@ -164,6 +169,7 @@ function createProgram(): Command {
       overwrite?: boolean
       dryRun?: boolean
       recursive: boolean
+      log?: string
     }) => {
       const nearest = opts.nearest === true
       const overwrite = opts.overwrite === true
@@ -300,10 +306,14 @@ function createProgram(): Command {
       }
 
       console.log('')
+      const logPath = resolveLogPath(opts.log)
+      const journal = logPath ? new Journal({ path: logPath }) : null
       const summary = await applyFixes(fixes, {
         mode: copyMode ? 'copy' : 'inplace',
         outputDir,
         backup: opts.backup === true,
+        journal,
+        runId: journal ? newRunId() : undefined,
         onResult: (r) => {
           const name = relativeToBase(r.fix.target)
           if (r.status === 'written') {
@@ -325,6 +335,124 @@ function createProgram(): Command {
       if (summary.failed > 0) parts.push(t('apply.doneFailed', { count: summary.failed }))
       console.log(t('apply.done', { parts: parts.join(t('apply.partSeparator')) }))
       if (copyMode && outputDir) console.log(t('apply.outputDir', { dir: outputDir }))
+      if (journal && summary.written > 0) console.log(t('apply.logSaved', { path: journal.path }))
+      if (summary.journalError) console.error(t('apply.warnJournalFailed', { error: summary.journalError }))
+      if (summary.failed > 0) process.exitCode = 1
+    })
+
+  program
+    .command('log')
+    .description(t('log.commandDescription'))
+    .option('--limit <n>', 'number of most recent records to show', '20')
+    .option('--json', 'output records as JSON')
+    .option('--log <file>', LOG_OPTION_DESCRIPTION)
+    .option('--lang <locale>', LANG_OPTION_DESCRIPTION)
+    .action((opts: { limit: string; json?: boolean; log?: string }) => {
+      const logPath = resolveLogPath(opts.log)
+      if (!logPath) throw new Error(t('log.disabled'))
+      const journal = new Journal({ path: logPath })
+      const entries = journal.read()
+      const limit = Number(opts.limit)
+      if (!Number.isInteger(limit) || limit < 1) {
+        throw new Error(t('log.errBadLimit', { value: opts.limit }))
+      }
+      const shown = entries.slice(-limit)
+      if (opts.json) {
+        console.log(JSON.stringify(shown, null, 2))
+        return
+      }
+      if (entries.length === 0) {
+        console.log(t('log.empty', { path: logPath }))
+        return
+      }
+      console.log(t('log.title', { path: logPath, total: entries.length, shown: shown.length }))
+      for (const e of shown) {
+        console.log(
+          t('log.entryLine', {
+            time: formatTime(new Date(e.time)),
+            runId: e.runId,
+            mode: e.mode,
+            donor: e.donor.path,
+            target: e.targetPath,
+            coords: formatCoords(e.donor.lat, e.donor.lon)
+          })
+        )
+        const tags = Object.entries(e.written)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(', ')
+        console.log(t('log.entryTags', { tags }))
+      }
+    })
+
+  program
+    .command('rollback')
+    .description(t('rollback.commandDescription'))
+    .option('--run <id>', 'run id to roll back (default: the most recent run)')
+    .option('--dry-run', 'only print the plan; do not modify any files')
+    .option('--log <file>', LOG_OPTION_DESCRIPTION)
+    .option('--lang <locale>', LANG_OPTION_DESCRIPTION)
+    .action(async (opts: { run?: string; dryRun?: boolean; log?: string }) => {
+      const logPath = resolveLogPath(opts.log)
+      if (!logPath) throw new Error(t('log.disabled'))
+      const journal = new Journal({ path: logPath })
+      const dryRun = opts.dryRun === true
+      const entries = journal.read()
+      if (entries.length === 0) {
+        console.log(t('rollback.noEntries', { path: logPath }))
+        return
+      }
+      const runId = opts.run ?? entries[entries.length - 1].runId
+      const count = entries.filter((e) => e.runId === runId).length
+      if (count === 0) {
+        console.log(t('rollback.runNotFound', { runId }))
+        return
+      }
+      console.log(t('rollback.header', { runId, count }))
+      const summary = await rollbackRun({
+        journal,
+        runId,
+        dryRun,
+        onItem: (item) => {
+          const target = displayPath(item.entry.targetPath)
+          if (item.plan === 'restore-backup') {
+            const backup = item.entry.backupPath ?? ''
+            console.log(
+              dryRun
+                ? t('rollback.dryRestoreBackup', { target, backup })
+                : t('rollback.lineRestoreBackup', { target, backup })
+            )
+          } else if (item.plan === 'restore-previous') {
+            const prev = item.entry.target.previous
+            const coords = formatCoords(prev.lat ?? 0, prev.lon ?? 0)
+            console.log(
+              dryRun
+                ? t('rollback.dryRestorePrevious', { target, coords })
+                : t('rollback.lineRestorePrevious', { target, coords })
+            )
+          } else if (item.plan === 'remove') {
+            console.log(dryRun ? t('rollback.dryRemove', { target }) : t('rollback.lineRemove', { target }))
+          } else if (item.plan === 'skip-changed') {
+            console.log(t('rollback.lineSkippedChanged', { target }))
+          } else if (item.plan === 'skip-missing') {
+            console.log(t('rollback.lineSkippedMissing', { target }))
+          } else {
+            console.log(t('rollback.lineFailed', { target, error: item.error ?? '' }))
+          }
+        }
+      })
+      console.log('')
+      if (dryRun) {
+        console.log(t('rollback.dryRunSummary', { count: summary.total }))
+      } else {
+        console.log(
+          t('rollback.done', {
+            restored: summary.restoredBackup + summary.restoredPrevious,
+            removed: summary.removed,
+            skipped: summary.skipped,
+            failed: summary.failed
+          })
+        )
+      }
       if (summary.failed > 0) process.exitCode = 1
     })
 

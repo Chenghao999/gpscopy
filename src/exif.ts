@@ -135,6 +135,17 @@ export async function readPhoto(filePath: string, baseDir: string): Promise<Phot
       tags.OffsetTimeOriginal ?? tags.OffsetTime ?? tags.OffsetTimeDigitized
     const parsed = parseDate(dateValue, offsetHint)
 
+    let gpsTimeUtc: Date | null = null
+    const gpsTimeValue = tags.GPSDateTime
+    if (
+      gpsTimeValue &&
+      typeof gpsTimeValue === 'object' &&
+      typeof (gpsTimeValue as RawDate).toDate === 'function'
+    ) {
+      const d = (gpsTimeValue as RawDate).toDate!()
+      if (!isNaN(d.getTime())) gpsTimeUtc = d
+    }
+
     return {
       path: filePath,
       baseDir,
@@ -142,6 +153,7 @@ export async function readPhoto(filePath: string, baseDir: string): Promise<Phot
       takenAt: parsed?.date ?? null,
       takenAtRaw: parsed?.raw ?? null,
       takenAtUtc: parsed?.utc ?? null,
+      gpsTimeUtc,
       lat,
       lon,
       model: typeof tags.Model === 'string' ? tags.Model.trim() : null
@@ -154,6 +166,7 @@ export async function readPhoto(filePath: string, baseDir: string): Promise<Phot
       takenAt: null,
       takenAtRaw: null,
       takenAtUtc: null,
+      gpsTimeUtc: null,
       lat: null,
       lon: null,
       model: null,
@@ -181,6 +194,8 @@ export async function readPhotos(
 export interface WriteResult {
   ok: boolean
   error?: string
+  /** Exact GPS tags and values written (used for the operation journal) */
+  written?: Record<string, string | number>
 }
 
 export interface GpsWriteOptions {
@@ -229,6 +244,15 @@ export async function writeGps(
     tags.GPSDateStamp = `${time.getUTCFullYear()}:${pad2(time.getUTCMonth() + 1)}:${pad2(time.getUTCDate())}`
   }
 
+  // Exact tags/values written, including the refs derived from the signed coordinates
+  const written: Record<string, string | number> = {
+    GPSLatitude: lat,
+    GPSLongitude: lon,
+    GPSLatitudeRef: lat < 0 ? 'S' : 'N',
+    GPSLongitudeRef: lon < 0 ? 'W' : 'E',
+    ...tags
+  }
+
   try {
     await exiftool.write(filePath, tags, ['-overwrite_original'])
   } catch (e) {
@@ -269,6 +293,23 @@ export async function writeGps(
         })
       }
     }
+  }
+  return { ok: true, written }
+}
+
+/**
+ * Remove the whole EXIF GPS IFD from a photo file (used by rollback to undo a
+ * write that added GPS to a photo which previously had none).
+ */
+export async function removeGps(filePath: string): Promise<WriteResult> {
+  try {
+    await exiftool.write(filePath, {}, ['-gps:all=', '-overwrite_original'])
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+  const check = await readPhoto(filePath, '')
+  if (check.lat !== null || check.lon !== null) {
+    return { ok: false, error: t('exif.verifyRemoveFailed') }
   }
   return { ok: true }
 }

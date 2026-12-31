@@ -2,9 +2,10 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { writeGps } from './exif.js'
 import { t } from './i18n/index.js'
+import { Journal, JournalDonor, JournalEntry, JournalPrevious, newRunId } from './journal.js'
 import { PlannedFix } from './match.js'
 import { relativeToBase } from './resolve.js'
-import { hasGps } from './types.js'
+import { hasGps, PhotoInfo } from './types.js'
 import { formatCoords } from './format.js'
 
 export interface ApplyOptions {
@@ -12,6 +13,10 @@ export interface ApplyOptions {
   outputDir?: string
   /** Back up each file to <filename>.orig before writing in place */
   backup: boolean
+  /** Operation journal; when provided, every written photo is recorded for rollback */
+  journal?: Journal | null
+  /** Run id shared by all records of this apply run (generated when omitted) */
+  runId?: string
   onResult?: (r: ResultLine) => void
 }
 
@@ -27,6 +32,10 @@ export interface ApplySummary {
   skipped: number
   failed: number
   failures: { path: string; error: string }[]
+  /** Error from writing the journal, if any (photo writes still count as done) */
+  journalError?: string
+  /** Run id used for journal records */
+  runId?: string
 }
 
 function isExists(p: string): boolean {
@@ -45,8 +54,24 @@ function copyPreserveTimes(src: string, dest: string): void {
   fs.utimesSync(dest, st.atime, st.mtime)
 }
 
+function donorInfo(d: PhotoInfo): JournalDonor {
+  return { path: d.path, lat: d.lat!, lon: d.lon!, takenAt: d.takenAtRaw }
+}
+
+function previousState(p: PhotoInfo): JournalPrevious {
+  return {
+    hadGps: hasGps(p),
+    lat: p.lat,
+    lon: p.lon,
+    gpsTime: p.gpsTimeUtc ? p.gpsTimeUtc.toISOString() : null
+  }
+}
+
 export async function applyFixes(fixes: PlannedFix[], opts: ApplyOptions): Promise<ApplySummary> {
   const summary: ApplySummary = { written: 0, copied: 0, skipped: 0, failed: 0, failures: [] }
+  const runId = opts.journal ? (opts.runId ?? newRunId()) : undefined
+  if (runId) summary.runId = runId
+
   const emit = (r: ResultLine): void => {
     opts.onResult?.(r)
     if (r.status === 'written') summary.written++
@@ -55,6 +80,32 @@ export async function applyFixes(fixes: PlannedFix[], opts: ApplyOptions): Promi
     else {
       summary.failed++
       summary.failures.push({ path: r.fix.target.path, error: r.message })
+    }
+  }
+
+  const record = (
+    fix: PlannedFix,
+    writtenPath: string,
+    sourcePath: string | null,
+    backupPath: string | null,
+    written: Record<string, string | number>
+  ): void => {
+    if (!opts.journal || !runId) return
+    const entry: JournalEntry = {
+      time: new Date().toISOString(),
+      runId,
+      mode: opts.mode,
+      targetPath: writtenPath,
+      sourcePath,
+      backupPath,
+      donor: donorInfo(fix.donor!),
+      target: { takenAt: fix.target.takenAtRaw, previous: previousState(fix.target) },
+      written
+    }
+    try {
+      opts.journal.append([entry])
+    } catch (e) {
+      summary.journalError ??= e instanceof Error ? e.message : String(e)
     }
   }
 
@@ -93,6 +144,7 @@ export async function applyFixes(fixes: PlannedFix[], opts: ApplyOptions): Promi
         emit({ fix, status: 'failed', message: res.error ?? t('apply.errWriteFailed') })
         continue
       }
+      record(fix, target.path, null, backupPath, res.written ?? {})
       const coords = formatCoords(donor.lat!, donor.lon!)
       emit({
         fix,
@@ -150,6 +202,7 @@ export async function applyFixes(fixes: PlannedFix[], opts: ApplyOptions): Promi
       })
       continue
     }
+    record(fix, dest, target.path, null, res.written ?? {})
     emit({
       fix,
       status: 'written',

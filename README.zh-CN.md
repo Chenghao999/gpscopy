@@ -127,6 +127,7 @@ gpscopy apply ./20261220_牡丹阁 --nearest --output ./fixed
 | `--dry-run` | 只打印计划，不改任何文件 |
 | `--no-recursive` | 目录不递归子目录 |
 | `--lang <语言>` | 输出语言：`en`（默认）或 `zh-CN` |
+| `--log <文件>` | 操作日志文件（默认 `~/.gpscopy/journal.jsonl`；环境变量 `GPSCOPY_LOG`，设为 `off` 可关闭） |
 
 ### 输出语言
 
@@ -179,6 +180,40 @@ GPSCOPY_LANG=zh-CN gpscopy scan ./20261220_牡丹阁
 - 复制模式按目录结构输出，不再像旧 PhotoMate 那样平铺覆盖同名文件
 - 输出文件 / 备份文件已存在时会报错而不是覆盖
 
+## 操作日志与回滚
+
+每写入一张照片，都会在本地 JSONL 操作日志中追加一条记录，方便追溯和回滚。一条记录 = 一张被写入的照片：
+
+- `runId`、时间、模式（`inplace` / `copy`）
+- 供体照片的路径、坐标、供体拍摄时间
+- 被写入文件的路径（复制模式同时记录原始源路径）、以及使用 `--backup` 时的备份路径
+- 写入前的 GPS 状态（原来有没有 GPS、原坐标和原 GPS 时间）
+- 具体写入的 GPS 标签和值：`GPSLatitude`、`GPSLongitude`、`GPSLatitudeRef`、`GPSLongitudeRef`、`GPSVersionID`、`GPSMapDatum`、`GPSStatus`、`GPSMeasureMode`、`GPSDifferential`、`GPSTimeStamp`、`GPSDateStamp`
+
+存储位置与保留策略：
+
+- 默认文件：`~/.gpscopy/journal.jsonl` —— 可用 `--log <文件>` 或环境变量 `GPSCOPY_LOG` 覆盖（`GPSCOPY_LOG=off` 关闭日志）
+- 只保留最近 **10,000 条记录**，更早的记录自动裁剪
+- 日志只保存在本机：`.gitignore` 已忽略 `*.jsonl`、`*.log`、`.gpscopy/`、`logs/`，不会提交或上传到 GitHub
+
+```bash
+# 查看最近的操作日志（默认 20 条；--json 供脚本处理）
+gpscopy log
+gpscopy log --limit 50 --json
+
+# 预览 / 回滚最近一次 apply（或指定 runId）
+gpscopy rollback --dry-run
+gpscopy rollback
+gpscopy rollback --run 20261230-193000-a1b2
+```
+
+回滚按该次运行的记录倒序处理：
+
+- 记录了 `.orig` 备份且文件仍在：从备份逐字节恢复原文件
+- 否则如果照片原来就有 GPS：恢复原来的坐标和 GPS 时间
+- 否则移除这次写入的 GPS 标签（`-gps:all=`）
+- 如果文件当前坐标与日志记录不一致（之后被改过）：跳过该文件，不覆盖
+
 ## 开发与测试
 
 ```bash
@@ -194,10 +229,12 @@ GPSCOPY_TEST_ARW=/path/to/A7M5.ARW pnpm test
 
 ```
 src/
-  cli.ts        命令：show / scan / apply（含 --lang 处理）
+  cli.ts        命令：show / scan / apply / log / rollback（含 --lang 处理）
   exif.ts       EXIF 读取与写入（exiftool-vendored），写入后校验
   match.ts      单供体 / 就近匹配的写入计划
   apply.ts      原地写入（含备份）与复制模式
+  journal.ts    操作日志（JSONL，保留最近 10,000 条，仅本地）
+  rollback.ts   按日志回滚某次 apply（备份恢复 / 恢复原 GPS / 移除 GPS）
   resolve.ts    文件/目录/glob 展开与相对路径
   format.ts     坐标、时间、时长的格式化
   extensions.ts 支持的格式

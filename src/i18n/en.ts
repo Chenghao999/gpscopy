@@ -122,7 +122,39 @@ export const en = {
     'Post-write verification failed: read {lat}, {lon}; expected {wantLat}, {wantLon}',
   'exif.verifyTimeFailed':
     'Post-write verification failed: GPSDateTime read {got}; expected {want}',
-  'exif.emptyValue': 'empty'
+  'exif.verifyRemoveFailed': 'Post-write verification failed: GPS tags are still present',
+  'exif.emptyValue': 'empty',
+
+  // journal in apply
+  'apply.logSaved': 'Journal: {path}',
+  'apply.warnJournalFailed': 'Warning: failed to write the journal: {error}',
+
+  // log command
+  'log.commandDescription': 'Show recent operation journal records (which photo received which GPS)',
+  'log.title': 'Journal: {path} — showing the latest {shown} of {total} records',
+  'log.empty': 'No journal records at {path}.',
+  'log.disabled': 'Journaling is disabled (GPSCOPY_LOG is set to off).',
+  'log.errBadLimit': 'Invalid --limit: {value}',
+  'log.entryLine': '{time}  [{runId}]  {mode}  {donor} → {target}  ({coords})',
+  'log.entryTags': '  tags: {tags}',
+
+  // rollback command
+  'rollback.commandDescription': 'Roll back a previous apply run using the operation journal',
+  'rollback.noEntries': 'No journal records at {path}.',
+  'rollback.runNotFound': 'No journal records for run {runId}.',
+  'rollback.header': 'Rolling back run {runId} ({count} records)',
+  'rollback.dryRunSummary': 'dry-run: would process {count} files; no files modified.',
+  'rollback.done':
+    'Done: {restored} restored, {removed} GPS removed, {skipped} skipped, {failed} failed',
+  'rollback.lineRestoreBackup': '✔ Restore  {target}  from backup {backup}',
+  'rollback.lineRestorePrevious': '✔ Restore  {target}  previous GPS ({coords})',
+  'rollback.lineRemove': '✔ Remove   {target}  GPS tags removed',
+  'rollback.dryRestoreBackup': '→ Would restore  {target}  from backup {backup}',
+  'rollback.dryRestorePrevious': '→ Would restore  {target}  previous GPS ({coords})',
+  'rollback.dryRemove': '→ Would remove   {target}  GPS tags',
+  'rollback.lineSkippedChanged': '- Skip  {target}  coordinates changed since the journal record',
+  'rollback.lineSkippedMissing': '- Skip  {target}  file not found',
+  'rollback.lineFailed': '✘ Failed  {target}  {error}'
 } as const
 
 export type MessageKey = keyof typeof en

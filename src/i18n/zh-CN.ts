@@ -113,5 +113,36 @@ export const zhCN: Record<MessageKey, string> = {
   'exif.verifyCoordsFailed':
     '写入后校验失败：读到 {lat}, {lon}，期望 {wantLat}, {wantLon}',
   'exif.verifyTimeFailed': '写入后校验失败：GPSDateTime 读到 {got}，期望 {want}',
-  'exif.emptyValue': '空'
+  'exif.verifyRemoveFailed': '写入后校验失败：GPS 标签仍然存在',
+  'exif.emptyValue': '空',
+
+  // journal in apply
+  'apply.logSaved': '日志：{path}',
+  'apply.warnJournalFailed': '警告：写入日志失败：{error}',
+
+  // log command
+  'log.commandDescription': '查看最近的操作日志（哪张照片的 GPS 写给了哪些照片）',
+  'log.title': '日志：{path} — 显示最近 {shown} 条，共 {total} 条',
+  'log.empty': '日志为空：{path}',
+  'log.disabled': '日志已禁用（GPSCOPY_LOG=off）。',
+  'log.errBadLimit': '无效的 --limit：{value}',
+  'log.entryLine': '{time}  [{runId}]  {mode}  {donor} → {target}  ({coords})',
+  'log.entryTags': '  标签：{tags}',
+
+  // rollback command
+  'rollback.commandDescription': '根据操作日志回滚之前某次 apply',
+  'rollback.noEntries': '日志为空：{path}',
+  'rollback.runNotFound': '日志中没有运行 {runId} 的记录。',
+  'rollback.header': '回滚运行 {runId}（{count} 条记录）',
+  'rollback.dryRunSummary': 'dry-run：将处理 {count} 个文件，未修改任何文件。',
+  'rollback.done': '完成：恢复 {restored}，移除 GPS {removed}，跳过 {skipped}，失败 {failed}',
+  'rollback.lineRestoreBackup': '✔ 从备份恢复  {target}  ← {backup}',
+  'rollback.lineRestorePrevious': '✔ 恢复原 GPS  {target}  ({coords})',
+  'rollback.lineRemove': '✔ 移除 GPS  {target}',
+  'rollback.dryRestoreBackup': '→ 将恢复  {target}  ← 备份 {backup}',
+  'rollback.dryRestorePrevious': '→ 将恢复原 GPS  {target}  ({coords})',
+  'rollback.dryRemove': '→ 将移除 GPS  {target}',
+  'rollback.lineSkippedChanged': '- 跳过  {target}  坐标自记录后已变化',
+  'rollback.lineSkippedMissing': '- 跳过  {target}  文件不存在',
+  'rollback.lineFailed': '✘ 失败  {target}  {error}'
 }

@@ -2,3 +2,9 @@ node_modules/
 dist/
 *.local.md
 .DS_Store
+
+# Operation journal / logs: contain local photo paths, never commit or upload them
+.gpscopy/
+logs/
+*.log
+*.jsonl

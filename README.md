@@ -127,6 +127,7 @@ gpscopy apply ./20261220_trip --nearest --output ./fixed
 | `--dry-run` | Only print the plan, touch nothing |
 | `--no-recursive` | Do not descend into subdirectories |
 | `--lang <locale>` | Output language: `en` (default) or `zh-CN` |
+| `--log <file>` | Operation journal file (default `~/.gpscopy/journal.jsonl`; env `GPSCOPY_LOG`, `off` disables) |
 
 ### Output language
 
@@ -179,6 +180,40 @@ GPS coordinates are copied from the donor; the GPS time and status fields are de
 - Copy mode keeps the folder structure (no more flattening/overwriting same-named files like the old PhotoMate)
 - Existing output / backup files cause an error rather than being overwritten
 
+## Journal and rollback
+
+Every written photo is recorded in a local JSONL operation journal so a run can be audited or undone. One line per written photo:
+
+- `runId` and time, mode (`inplace` / `copy`)
+- donor photo path, coordinates and donor shooting time
+- written file path (copy mode also records the original source path) and the backup path if `--backup` was used
+- previous GPS state (whether it had GPS, old coordinates and GPS time)
+- the exact GPS tags and values written: `GPSLatitude`, `GPSLongitude`, `GPSLatitudeRef`, `GPSLongitudeRef`, `GPSVersionID`, `GPSMapDatum`, `GPSStatus`, `GPSMeasureMode`, `GPSDifferential`, `GPSTimeStamp`, `GPSDateStamp`
+
+Storage:
+
+- Default file: `~/.gpscopy/journal.jsonl` — override with `--log <file>` or the `GPSCOPY_LOG` env variable (`GPSCOPY_LOG=off` disables the journal)
+- Only the most recent **10,000 records** are kept; older lines are trimmed automatically
+- The journal never leaves the machine: `*.jsonl`, `*.log`, `.gpscopy/` and `logs/` are in `.gitignore`, so it is not committed or uploaded to GitHub
+
+```bash
+# View the latest journal records (default 20; --json for scripts)
+gpscopy log
+gpscopy log --limit 50 --json
+
+# Preview / undo the most recent apply run (or a specific run id)
+gpscopy rollback --dry-run
+gpscopy rollback
+gpscopy rollback --run 20261230-193000-a1b2
+```
+
+Rollback processes the run's records newest first:
+
+- if a `.orig` backup was recorded and still exists, the file is restored from it byte-for-byte
+- otherwise, if the photo previously had GPS, the previous coordinates and GPS time are restored
+- otherwise the GPS tags added by the run are removed (`-gps:all=`)
+- a file is skipped if its current coordinates no longer match the logged write (it was edited afterwards)
+
 ## Development & tests
 
 ```bash
@@ -194,10 +229,12 @@ GPSCOPY_TEST_ARW=/path/to/A7M5.ARW pnpm test
 
 ```
 src/
-  cli.ts         commands: show / scan / apply (+ --lang handling)
+  cli.ts         commands: show / scan / apply / log / rollback (+ --lang handling)
   exif.ts        EXIF read/write (exiftool-vendored) with read-back verification
   match.ts       write plan for single-donor / nearest-time matching
   apply.ts       in-place write (with backup) and copy mode
+  journal.ts     operation journal (JSONL, last 10,000 records, local only)
+  rollback.ts    undo a logged apply run (backup / previous GPS / remove GPS)
   resolve.ts     expand files/folders/globs and compute relative paths
   format.ts      coordinate, time and duration formatting
   extensions.ts  supported formats

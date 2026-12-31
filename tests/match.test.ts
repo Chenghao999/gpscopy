@@ -9,6 +9,7 @@ function photo(over: Partial<PhotoInfo> & { path: string }): PhotoInfo {
     takenAt: null,
     takenAtRaw: null,
     takenAtUtc: null,
+    gpsTimeUtc: null,
     lat: null,
     lon: null,
     model: null,
