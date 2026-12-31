@@ -9,7 +9,7 @@ import {
   JournalEntry,
   newRunId,
   resolveLogPath
-} from '../src/journal.js'
+} from '../src/operations/journal.js'
 
 const temps: string[] = []
 

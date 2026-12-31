@@ -1,5 +1,5 @@
 import * as fs from 'node:fs'
-import { readPhoto, removeGps, writeGps } from './exif.js'
+import { readPhoto, removeGps, writeGps } from '../exif/index.js'
 import { Journal, JournalEntry } from './journal.js'
 
 export type RollbackPlan =

@@ -3,11 +3,11 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { exiftool } from 'exiftool-vendored'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { readPhoto, readPhotos, shutdownExifTool, writeGps } from '../src/exif.js'
-import { applyFixes } from '../src/apply.js'
-import { planFixes } from '../src/match.js'
-import { collectInputs } from '../src/resolve.js'
-import { hasGps, PhotoInfo } from '../src/types.js'
+import { readPhoto, readPhotos, shutdownExifTool, writeGps } from '../src/exif/index.js'
+import { applyFixes } from '../src/operations/apply.js'
+import { planFixes } from '../src/operations/match.js'
+import { collectInputs } from '../src/core/resolve.js'
+import { hasGps, PhotoInfo } from '../src/core/types.js'
 
 // Minimal 4x4 JPEG so binary sample files do not need to be committed to the repo
 const TINY_JPEG_B64 =

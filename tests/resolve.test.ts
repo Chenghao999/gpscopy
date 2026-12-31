@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { collectInputs, splitExistingDirPrefix, walkImages } from '../src/resolve.js'
+import { collectInputs, splitExistingDirPrefix, walkImages } from '../src/core/resolve.js'
 
 const temps: string[] = []
 

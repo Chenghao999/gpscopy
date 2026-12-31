@@ -1,8 +1,8 @@
 import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { formatCoords, formatDiff, parseDurationMs } from '../src/format.js'
-import { isImageFile } from '../src/extensions.js'
-import { relativeToBase } from '../src/resolve.js'
+import { formatCoords, formatDiff, parseDurationMs } from '../src/core/format.js'
+import { isImageFile } from '../src/core/extensions.js'
+import { relativeToBase } from '../src/core/resolve.js'
 import { setLocale } from '../src/i18n/index.js'
 
 afterEach(() => {

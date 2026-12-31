@@ -1,6 +1,14 @@
 {
   "name": "gpscopy",
   "version": "0.1.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "description": "Cross-platform photo GPS copy CLI: read coordinates from photos that have GPS and batch-write them into photos missing GPS",
   "license": "GPL-3.0-only",
   "repository": {
@@ -29,7 +37,7 @@
   },
   "packageManager": "pnpm@11.18.0",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "dev": "tsx src/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"

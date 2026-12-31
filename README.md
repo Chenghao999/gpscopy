@@ -246,23 +246,44 @@ GPSCOPY_TEST_ARW=/path/to/A7M5.ARW pnpm test
 
 ## Structure
 
+Organized as feature modules — each module has one responsibility and a barrel `index.ts`, so new commands, formats, or operations can be added without touching unrelated code.
+
 ```
 src/
-  cli.ts         commands: show / scan / apply / log / rollback (+ --lang handling)
-  exif.ts        EXIF read/write (exiftool-vendored) with read-back verification
-  match.ts       write plan for single-donor / nearest-time matching
-  apply.ts       in-place write (with backup) and copy mode
-  journal.ts     operation journal (JSONL, last 10,000 records, local only)
-  rollback.ts    undo a logged apply run (backup / previous GPS / remove GPS)
-  resolve.ts     expand files/folders/globs and compute relative paths
-  format.ts      coordinate, time and duration formatting
-  extensions.ts  supported formats
-  i18n/
-    index.ts     locale resolution, t() interpolation
-    en.ts        English message catalog (default)
-    zh-CN.ts     Simplified Chinese translation catalog
-tests/           vitest unit tests + end-to-end tests on a minimal JPEG fixture
+  cli.ts                  CLI entry point (locale resolution, program run, shutdown)
+  index.ts                public programmatic API (exports core / exif / operations / i18n)
+  version.ts              version constant
+  commands/               one file per CLI subcommand (thin: options -> modules -> output)
+    program.ts            createProgram(): wires all subcommands and global options
+    show.ts               show
+    scan.ts               scan
+    apply.ts              apply (plan preview + execution)
+    log.ts                log (journal viewer)
+    rollback.ts           rollback (undo a logged run)
+    shared.ts             option descriptions, displayPath, warning printing
+  operations/             the core workflow, independent of the CLI
+    match.ts              planFixes: single-donor / nearest-time matching
+    apply.ts              applyFixes: in-place (backup) and copy mode + journal records
+    journal.ts            JSONL operation journal (last 10,000 records, local only)
+    rollback.ts           rollbackRun: restore backup / previous GPS, or remove GPS
+    index.ts              barrel exports
+  exif/                   EXIF layer (exiftool-vendored)
+    read.ts               readPhoto(s): shooting time, UTC, GPS (EXIF with XMP fallback)
+    write.ts              writeGps / removeGps with read-back verification
+    index.ts              barrel exports + shutdownExifTool
+  core/                   shared primitives
+    types.ts              PhotoInfo, hasGps
+    extensions.ts         supported image formats
+    resolve.ts            file/folder/glob collection, special-character-safe paths
+    format.ts             coordinate, time, duration formatting/parsing
+  i18n/                   localization module
+    index.ts              locale resolution, t() interpolation
+    en.ts                 English message catalog (default)
+    zh-CN.ts              Simplified Chinese translation catalog
+tests/                    vitest unit tests + end-to-end tests on a minimal JPEG fixture
 ```
+
+The same modules are importable from Node code via the package entry (`import { readPhoto, planFixes, applyFixes, rollbackRun, Journal } from 'gpscopy'`), which keeps a future GUI wrapper (e.g. Tauri) thin.
 
 ## License
 

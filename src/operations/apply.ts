@@ -1,12 +1,12 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { writeGps } from './exif.js'
-import { t } from './i18n/index.js'
+import { writeGps } from '../exif/index.js'
+import { t } from '../i18n/index.js'
 import { Journal, JournalDonor, JournalEntry, JournalPrevious, newRunId } from './journal.js'
 import { PlannedFix } from './match.js'
-import { relativeToBase } from './resolve.js'
-import { hasGps, PhotoInfo } from './types.js'
-import { formatCoords } from './format.js'
+import { relativeToBase } from '../core/resolve.js'
+import { hasGps, PhotoInfo } from '../core/types.js'
+import { formatCoords } from '../core/format.js'
 
 export interface ApplyOptions {
   mode: 'inplace' | 'copy'

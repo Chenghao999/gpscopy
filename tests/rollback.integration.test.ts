@@ -3,11 +3,11 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { exiftool } from 'exiftool-vendored'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
-import { applyFixes } from '../src/apply.js'
-import { readPhoto, readPhotos, shutdownExifTool, writeGps } from '../src/exif.js'
-import { Journal } from '../src/journal.js'
-import { planFixes } from '../src/match.js'
-import { collectInputs } from '../src/resolve.js'
+import { applyFixes } from '../src/operations/apply.js'
+import { readPhoto, readPhotos, shutdownExifTool, writeGps } from '../src/exif/index.js'
+import { Journal } from '../src/operations/journal.js'
+import { planFixes } from '../src/operations/match.js'
+import { collectInputs } from '../src/core/resolve.js'
 
 const TINY_JPEG_B64 =
   '/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYzLjI0LjEwMAD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABKAAEAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAAAAAAAAAAAEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgABAAEAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AAA//2Q=='
@@ -103,7 +103,7 @@ describe('operation journal + rollback', () => {
     expect((await readPhoto(targetFile, dir)).lat).toBeCloseTo(34.744763, 4)
 
     // dry-run does not modify the file
-    const { rollbackRun } = await import('../src/rollback.js')
+    const { rollbackRun } = await import('../src/operations/rollback.js')
     const dry = await rollbackRun({ journal, dryRun: true })
     expect(dry.removed).toBe(1)
     expect((await readPhoto(targetFile, dir)).lat).not.toBeNull()
@@ -134,7 +134,7 @@ describe('operation journal + rollback', () => {
     expect(e.backupPath).toBe(targetFile + '.orig')
     expect(fs.existsSync(e.backupPath!)).toBe(true)
 
-    const { rollbackRun } = await import('../src/rollback.js')
+    const { rollbackRun } = await import('../src/operations/rollback.js')
     const res = await rollbackRun({ journal })
     expect(res.restoredBackup).toBe(1)
     expect(res.failed).toBe(0)
@@ -160,7 +160,7 @@ describe('operation journal + rollback', () => {
     expect(e.target.previous.gpsTime).toBe('2026-12-20T08:00:00.000Z')
     expect((await readPhoto(targetFile, dir)).lat).toBeCloseTo(34.744763, 4)
 
-    const { rollbackRun } = await import('../src/rollback.js')
+    const { rollbackRun } = await import('../src/operations/rollback.js')
     const res = await rollbackRun({ journal })
     expect(res.restoredPrevious).toBe(1)
     expect(res.failed).toBe(0)
@@ -182,7 +182,7 @@ describe('operation journal + rollback', () => {
     // Someone edits the GPS afterwards
     await writeGps(targetFile, 30, 110)
 
-    const { rollbackRun } = await import('../src/rollback.js')
+    const { rollbackRun } = await import('../src/operations/rollback.js')
     const res = await rollbackRun({ journal })
     expect(res.skipped).toBe(1)
     expect(res.removed).toBe(0)
@@ -208,7 +208,7 @@ describe('operation journal + rollback', () => {
     expect(e.backupPath).toBeNull()
     expect((await readPhoto(dest, outDir)).lat).toBeCloseTo(34.744763, 4)
 
-    const { rollbackRun } = await import('../src/rollback.js')
+    const { rollbackRun } = await import('../src/operations/rollback.js')
     const res = await rollbackRun({ journal })
     expect(res.removed).toBe(1)
     expect((await readPhoto(dest, outDir)).lat).toBeNull()
@@ -229,7 +229,7 @@ describe('operation journal + rollback', () => {
     expect(entries[0].targetPath).toBe(targetFile)
     expect((await readPhoto(targetFile, dir)).lat).toBeCloseTo(34.744763, 4)
 
-    const { rollbackRun } = await import('../src/rollback.js')
+    const { rollbackRun } = await import('../src/operations/rollback.js')
     const res = await rollbackRun({ journal })
     expect(res.removed).toBe(1)
     expect((await readPhoto(targetFile, dir)).lat).toBeNull()
@@ -249,7 +249,7 @@ describe('operation journal + rollback', () => {
     await planAndApply([t2], donorFile, { journal, runId: 'run-B' })
     expect(journal.read()).toHaveLength(2)
 
-    const { rollbackRun } = await import('../src/rollback.js')
+    const { rollbackRun } = await import('../src/operations/rollback.js')
     const last = await rollbackRun({ journal })
     expect(last.runId).toBe('run-B')
     expect((await readPhoto(t2, dir)).lat).toBeNull()

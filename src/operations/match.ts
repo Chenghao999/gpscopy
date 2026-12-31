@@ -1,5 +1,5 @@
-import { t } from './i18n/index.js'
-import { PhotoInfo, hasGps } from './types.js'
+import { t } from '../i18n/index.js'
+import { PhotoInfo, hasGps } from '../core/types.js'
 
 export type PlanAction = 'write' | 'skip-has-gps' | 'skip-too-far' | 'skip-no-time'
 

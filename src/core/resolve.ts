@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { glob } from 'tinyglobby'
 import { isImageFile } from './extensions.js'
-import { t } from './i18n/index.js'
+import { t } from '../i18n/index.js'
 
 export interface InputFile {
   path: string

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { planFixes } from '../src/match.js'
-import type { PhotoInfo } from '../src/types.js'
+import { planFixes } from '../src/operations/match.js'
+import type { PhotoInfo } from '../src/core/types.js'
 
 function photo(over: Partial<PhotoInfo> & { path: string }): PhotoInfo {
   return {

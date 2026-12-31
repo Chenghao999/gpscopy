@@ -246,23 +246,44 @@ GPSCOPY_TEST_ARW=/path/to/A7M5.ARW pnpm test
 
 ## 结构
 
+按功能模块划分 —— 每个模块只负责一件事并带 `index.ts` 出口，以后加命令、加格式、加操作都不需要动无关代码。
+
 ```
 src/
-  cli.ts        命令：show / scan / apply / log / rollback（含 --lang 处理）
-  exif.ts       EXIF 读取与写入（exiftool-vendored），写入后校验
-  match.ts      单供体 / 就近匹配的写入计划
-  apply.ts      原地写入（含备份）与复制模式
-  journal.ts    操作日志（JSONL，保留最近 10,000 条，仅本地）
-  rollback.ts   按日志回滚某次 apply（备份恢复 / 恢复原 GPS / 移除 GPS）
-  resolve.ts    文件/目录/glob 展开与相对路径
-  format.ts     坐标、时间、时长的格式化
-  extensions.ts 支持的格式
-  i18n/
-    index.ts     语言解析、t() 占位符插值
-    en.ts        英文消息目录（默认）
-    zh-CN.ts     简体中文翻译目录
-tests/          vitest 单元测试 + 基于最小 JPEG 的端到端测试
+  cli.ts                  命令行入口（语言解析、运行 program、退出时关闭 ExifTool）
+  index.ts                公共编程 API（统一导出 core / exif / operations / i18n）
+  version.ts              版本号常量
+  commands/               每个 CLI 子命令一个文件（只做：解析参数 → 调模块 → 打印）
+    program.ts            createProgram()：注册所有子命令与全局选项
+    show.ts               show
+    scan.ts               scan
+    apply.ts              apply（计划预览 + 执行）
+    log.ts                log（查看操作日志）
+    rollback.ts           rollback（回滚某次运行）
+    shared.ts             选项说明、displayPath、警告输出
+  operations/             核心工作流，与 CLI 解耦
+    match.ts              planFixes：单供体 / 就近匹配
+    apply.ts              applyFixes：原地（含备份）与复制模式 + 写日志
+    journal.ts            JSONL 操作日志（最近 10,000 条，仅本地）
+    rollback.ts           rollbackRun：备份恢复 / 恢复原 GPS / 移除 GPS
+    index.ts              统一导出
+  exif/                   EXIF 层（exiftool-vendored）
+    read.ts               readPhoto(s)：拍摄时间、UTC、GPS（EXIF 优先，回退 XMP）
+    write.ts              writeGps / removeGps，写后重读校验
+    index.ts              统一导出 + shutdownExifTool
+  core/                   公共基础能力
+    types.ts              PhotoInfo、hasGps
+    extensions.ts         支持的图片格式
+    resolve.ts            文件/目录/glob 收集，特殊字符路径安全处理
+    format.ts             坐标、时间、时长格式化与解析
+  i18n/                   国际化模块
+    index.ts              语言解析、t() 占位符插值
+    en.ts                 英文消息目录（默认）
+    zh-CN.ts              简体中文翻译目录
+tests/                    vitest 单元测试 + 基于最小 JPEG 的端到端测试
 ```
+
+同一套模块也可通过包入口在 Node 代码里直接引用（`import { readPhoto, planFixes, applyFixes, rollbackRun, Journal } from 'gpscopy'`），以后包 Tauri 图形界面时只需做一层薄壳。
 
 ## 许可协议（License）
 
